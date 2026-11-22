@@ -49,12 +49,17 @@ public class RoomService {
      * @param page 從 1 開始（契約的規則，不是 Spring 的）
      */
     @Transactional(readOnly = true)
-    public Page<RoomResponse> search(String keyword, int page, int pageSize) {
+    public Page<RoomResponse> search(String keyword, Integer minCapacity, String facility,
+                                     int page, int pageSize) {
+        if (minCapacity != null && minCapacity < 1) {
+            throw new BusinessException(ErrorCode.INVALID_MIN_CAPACITY);
+        }
         Pageable pageable = PageRequest.of(toZeroBased(page), toSafePageSize(pageSize), Sort.by("id"));
 
-        // keyword 沒給時用空字串：LIKE '%%' 匹配全部，省掉 if/else 兩條分支
-        Page<Room> rooms = roomRepository.findByTitleContainingIgnoreCase(
-                keyword == null ? "" : keyword.trim(), pageable);
+        // 空白等同沒給：交給 Specification 略過該條件，不帶任何篩選時等於全表
+        Page<Room> rooms = roomRepository.findAll(
+                RoomSpecifications.filter(blankToNull(keyword), minCapacity, blankToNull(facility)),
+                pageable);
 
         // map 只換掉每一筆的型別，頁碼與總筆數原封不動帶著走
         return rooms.map(roomMapper::toResponse);
@@ -174,6 +179,10 @@ public class RoomService {
     public Room requireRoom(Long id) {
         return roomRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /** 契約的 page 從 1 開始，Spring Data 的 PageRequest 從 0 開始。 */

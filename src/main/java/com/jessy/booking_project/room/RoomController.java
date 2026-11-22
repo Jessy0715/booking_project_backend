@@ -82,6 +82,16 @@ public class RoomController {
             @RequestParam(required = false) String keyword,
 
             @Parameter(
+                    description = "容納人數下限，只回 capacity 大於等於此值的場地。必須為正整數，省略視為不篩選。",
+                    example = "6")
+            @RequestParam(required = false) Integer minCapacity,
+
+            @Parameter(
+                    description = "設備名稱，須完整符合場地設備清單中的某一項（不分大小寫）。空白或省略視為不篩選。",
+                    example = "柔光箱")
+            @RequestParam(required = false) String facility,
+
+            @Parameter(
                     description = "第幾頁，從 1 開始。超出總頁數回空陣列，不是錯誤。",
                     example = "1")
             @RequestParam(defaultValue = "1") int page,
@@ -91,7 +101,7 @@ public class RoomController {
                     example = "5")
             @RequestParam(defaultValue = "5") int pageSize) {
 
-        Page<RoomResponse> result = roomService.search(keyword, page, pageSize);
+        Page<RoomResponse> result = roomService.search(keyword, minCapacity, facility, page, pageSize);
         return ApiResponse.ok(result.getContent(), toPagination(result, page));
     }
 
