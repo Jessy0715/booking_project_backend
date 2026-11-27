@@ -64,6 +64,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/rooms").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/rooms/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/rooms/**").hasRole("ADMIN")
+                        // 後台：/api/admin 底下一律限 admin（目前是儀表板統計，含營收）
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 後台：審核預約
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/**").hasRole("ADMIN")
                         // 其餘一律需要登入

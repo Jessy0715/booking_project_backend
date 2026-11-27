@@ -189,6 +189,18 @@ public class BookingService {
         log.info("預約取消：id={}, 操作者uid={}, isAdmin={}", booking.getId(), me.uid(), isAdmin);
     }
 
+    /** 統計用：全期間有效預約（佔用時段的那些）的分組筆數。 */
+    @Transactional(readOnly = true)
+    public List<BookingCountRow> countActiveBookings() {
+        return bookingRepository.countGrouped(ACTIVE_STATUSES);
+    }
+
+    /** 統計用：使用日期落在 [from, to]（含頭尾）的有效預約分組筆數。 */
+    @Transactional(readOnly = true)
+    public List<BookingCountRow> countActiveBookingsBetween(LocalDate from, LocalDate to) {
+        return bookingRepository.countGroupedByBookingDateBetween(ACTIVE_STATUSES, from, to);
+    }
+
     /** 清空所有預約（含已軟刪除的）。只給 Demo 站每日重置用。 */
     @Transactional
     public int deleteAllForDemoReset() {

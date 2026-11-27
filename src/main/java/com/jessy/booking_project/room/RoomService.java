@@ -181,6 +181,12 @@ public class RoomService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
     }
 
+    /** 給統計模組用：全部場地（含沒有任何預約的），依 id 排序。回 Entity 的理由同 {@link #requireRoom}。 */
+    @Transactional(readOnly = true)
+    public List<Room> findAllRooms() {
+        return roomRepository.findAll(Sort.by("id"));
+    }
+
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }

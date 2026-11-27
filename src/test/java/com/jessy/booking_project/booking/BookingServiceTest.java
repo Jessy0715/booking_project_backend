@@ -82,6 +82,16 @@ class BookingServiceTest {
         return new AuthPrincipal(1L, "admin", "admin");
     }
 
+    // ---------- 統計口徑 ----------
+
+    @Test
+    @DisplayName("統計只查 pending 與 approved，rejected 不計入")
+    void countActiveBookings_queriesOnlyPendingAndApproved() {
+        service.countActiveBookings();
+
+        verify(bookingRepository).countGrouped(List.of(BookingStatus.PENDING, BookingStatus.APPROVED));
+    }
+
     // ---------- 時段衝突 ----------
 
     @Test
