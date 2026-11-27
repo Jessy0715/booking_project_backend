@@ -212,18 +212,22 @@ description = "需要登入。回的形狀與列表中的每一筆相同。")
 
                     **只有 `pending` 能被審核**，已審核過的回 400。
 
-                    改成 `rejected` 後該時段釋出，可被重新預約。
+                    改成 `rejected` 時必須附 `rejectReason`；該時段釋出，可被重新預約。
                     """)
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200", description = "審核成功，回更新後的預約"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "status 值不合法，或已審核過",
+                    description = "status 值不合法、退回沒填原因、原因過長，或已審核過",
                     content = @Content(mediaType = "application/json",
                             examples = {
                                     @ExampleObject(name = "已審核過", value = """
                                             { "success": false, "message": "此預約已審核完畢，無法再次變更" }"""),
+                                    @ExampleObject(name = "缺拒絕原因", value = """
+                                            { "success": false, "message": "拒絕預約時必須填寫拒絕原因" }"""),
+                                    @ExampleObject(name = "原因過長", value = """
+                                            { "success": false, "message": "拒絕原因不可超過 500 字" }"""),
                                     @ExampleObject(name = "status 錯", value = """
                                             { "success": false, "message": "status 只能是 approved 或 rejected" }""")})),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

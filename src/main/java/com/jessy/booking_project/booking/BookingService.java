@@ -139,13 +139,29 @@ public class BookingService {
         }
 
         BookingStatus from = booking.getStatus();
-        booking.setStatus(BookingStatus.fromValue(request.status()));
+        BookingStatus to = BookingStatus.fromValue(request.status());
+        // 先算原因再改狀態：缺原因時 Entity 要維持原樣
+        String rejectReason = rejectReasonFor(to, request.rejectReason());
+        booking.setStatus(to);
+        booking.setRejectReason(rejectReason);
 
         // 狀態轉換 + 誰做的 = 稽核紀錄。「這筆為什麼被退回、誰退的」要能回答
         log.info("預約審核：id={}, {} → {}, admin={}(uid={})",
                 booking.getId(), from, booking.getStatus(), me.account(), me.uid());
 
         return bookingMapper.toResponse(booking);
+    }
+
+    /** 退回必須附原因（去頭尾空白）；其他結果一律不存原因，避免已核准的預約帶著拒絕理由。 */
+    private String rejectReasonFor(BookingStatus result, String input) {
+        if (result != BookingStatus.REJECTED) {
+            return null;
+        }
+        // 用 isBlank / strip 而不是 trim：全形空白也要擋掉
+        if (input == null || input.isBlank()) {
+            throw new BusinessException(ErrorCode.REJECT_REASON_REQUIRED);
+        }
+        return input.strip();
     }
 
     /** 取消。本人或 admin 才能取消，且只能取消 pending 的。 */

@@ -17,6 +17,7 @@ public enum ErrorCode {
     // 400
     BOOKING_ALREADY_REVIEWED(HttpStatus.BAD_REQUEST, "此預約已審核完畢，無法再次變更"),
     BOOKING_NOT_PENDING(HttpStatus.BAD_REQUEST, "只能取消審核中 (pending) 的預約"),
+    REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "拒絕預約時必須填寫拒絕原因"),
     INVALID_MIN_CAPACITY(HttpStatus.BAD_REQUEST, "容納人數 minCapacity 必須為正整數"),
     UNREADABLE_BODY(HttpStatus.BAD_REQUEST, "請求內容格式錯誤"),
     UPLOAD_EMPTY(HttpStatus.BAD_REQUEST, "請選擇要上傳的圖片"),

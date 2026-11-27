@@ -42,6 +42,9 @@ import java.time.LocalDate;
 @Builder
 public class Booking {
 
+    /** 退回原因的長度上限，欄位定義與 Request 驗證共用。 */
+    public static final int REJECT_REASON_MAX_LENGTH = 500;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -77,6 +80,13 @@ public class Booking {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private BookingStatus status;
+
+    /**
+     * 退回原因，只有 REJECTED 會有值。
+     * 必須可為 null：ddl-auto 對已有資料的表加 NOT NULL 欄位會失敗，舊的退回紀錄也沒有原因。
+     */
+    @Column(name = "reject_reason", length = REJECT_REASON_MAX_LENGTH)
+    private String rejectReason;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

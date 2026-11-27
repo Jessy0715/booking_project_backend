@@ -12,6 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -160,7 +163,7 @@ class BookingServiceTest {
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(pending));
 
         BookingResponse response = service.review(
-                BOOKING_ID, new BookingReviewRequest("approved"), admin());
+                BOOKING_ID, new BookingReviewRequest("approved", null), admin());
 
         assertThat(response.status()).isEqualTo("approved");
         assertThat(pending.getStatus()).isEqualTo(BookingStatus.APPROVED);
@@ -173,9 +176,52 @@ class BookingServiceTest {
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(pending));
 
         BookingResponse response = service.review(
-                BOOKING_ID, new BookingReviewRequest("rejected"), admin());
+                BOOKING_ID, new BookingReviewRequest("rejected", "場地維修"), admin());
 
         assertThat(response.status()).isEqualTo("rejected");
+    }
+
+    // ---------- 退回原因 ----------
+
+    @Test
+    @DisplayName("review：退回附原因 → 去頭尾空白後存入並回傳")
+    void review_whenRejectedWithReason_storesStrippedReason() {
+        Booking pending = booking(BookingStatus.PENDING, OWNER_UID);
+        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(pending));
+
+        BookingResponse response = service.review(
+                BOOKING_ID, new BookingReviewRequest("rejected", "　場地維修  "), admin());
+
+        assertThat(response.rejectReason()).isEqualTo("場地維修");
+        assertThat(pending.getRejectReason()).isEqualTo("場地維修");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   ", "　　"})
+    @DisplayName("review：退回但原因空白 → REJECT_REASON_REQUIRED 且狀態維持 pending")
+    void review_whenRejectedWithoutReason_throwsReasonRequired(String reason) {
+        Booking pending = booking(BookingStatus.PENDING, OWNER_UID);
+        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(pending));
+
+        assertThatThrownBy(() -> service.review(
+                BOOKING_ID, new BookingReviewRequest("rejected", reason), admin()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.REJECT_REASON_REQUIRED));
+        assertThat(pending.getStatus()).isEqualTo(BookingStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("review：核准時即使帶了原因也不儲存")
+    void review_whenApprovedWithReason_ignoresReason() {
+        Booking pending = booking(BookingStatus.PENDING, OWNER_UID);
+        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(pending));
+
+        BookingResponse response = service.review(
+                BOOKING_ID, new BookingReviewRequest("approved", "多帶的原因"), admin());
+
+        assertThat(response.rejectReason()).isNull();
+        assertThat(pending.getRejectReason()).isNull();
     }
 
     @Test
@@ -185,7 +231,7 @@ class BookingServiceTest {
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(approved));
 
         assertThatThrownBy(() -> service.review(
-                BOOKING_ID, new BookingReviewRequest("rejected"), admin()))
+                BOOKING_ID, new BookingReviewRequest("rejected", "場地維修"), admin()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_ALREADY_REVIEWED));
         assertThat(approved.getStatus()).isEqualTo(BookingStatus.APPROVED);
@@ -198,7 +244,7 @@ class BookingServiceTest {
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(rejected));
 
         assertThatThrownBy(() -> service.review(
-                BOOKING_ID, new BookingReviewRequest("approved"), admin()))
+                BOOKING_ID, new BookingReviewRequest("approved", null), admin()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_ALREADY_REVIEWED));
         assertThat(rejected.getStatus()).isEqualTo(BookingStatus.REJECTED);
@@ -210,7 +256,7 @@ class BookingServiceTest {
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.review(
-                BOOKING_ID, new BookingReviewRequest("approved"), admin()))
+                BOOKING_ID, new BookingReviewRequest("approved", null), admin()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_NOT_FOUND));
     }

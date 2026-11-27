@@ -37,6 +37,7 @@ public class BookingMapper {
                 booking.getTimeSlot().value(),         // MORNING → "morning"
                 booking.getReason(),
                 booking.getStatus().value(),           // PENDING → "pending"
-                CREATED_AT_FORMAT.format(booking.getCreatedAt()));
+                CREATED_AT_FORMAT.format(booking.getCreatedAt()),
+                booking.getRejectReason());
     }
 }

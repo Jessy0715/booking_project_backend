@@ -55,6 +55,11 @@ public record BookingResponse(
         @Schema(description = "建立時間，格式 `yyyy-MM-dd HH:mm:ss`。列表依此由新到舊排序。",
                 example = "2026-09-09 10:22:00",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        String createdAt
+        String createdAt,
+
+        @Schema(description = "拒絕原因。只有 `rejected` 會有值；其他狀態與舊的退回紀錄是 null。",
+                example = "該時段場地維修",
+                nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String rejectReason
 ) {
 }
