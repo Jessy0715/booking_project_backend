@@ -2,7 +2,7 @@ package com.jessy.booking_project.stats.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(name = "RoomStatResponse", description = "單一場地的全期間有效預約數")
+@Schema(name = "RoomStatResponse", description = "單一場地在查詢期間的有效預約數")
 public record RoomStatResponse(
 
         @Schema(example = "1", requiredMode = Schema.RequiredMode.REQUIRED)

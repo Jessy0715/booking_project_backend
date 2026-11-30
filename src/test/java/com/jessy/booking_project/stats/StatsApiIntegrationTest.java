@@ -82,21 +82,40 @@ class StatsApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.bookings.total").isNumber())
-                .andExpect(jsonPath("$.data.monthlyRevenue.month").isString())
-                .andExpect(jsonPath("$.data.monthlyRevenue.estimated").isNumber())
+                .andExpect(jsonPath("$.data.from").isString())
+                .andExpect(jsonPath("$.data.to").isString())
+                .andExpect(jsonPath("$.data.revenue.estimated").isNumber())
                 .andExpect(jsonPath("$.data.rooms").isArray())
                 .andExpect(jsonPath("$.data.timeSlots.length()").value(3))
                 .andExpect(jsonPath("$.data.timeSlots[0].timeSlot").value("morning"));
     }
 
     @Test
-    @DisplayName("不論資料量多少，只發 3 次 SQL")
-    void getStats_asAdmin_runsThreeStatements() throws Exception {
+    @DisplayName("起始日晚於結束日回 400 與中文訊息")
+    void getStats_whenFromAfterTo_returns400() throws Exception {
+        mockMvc.perform(getAs(User.ROLE_ADMIN).param("from", "2026-11-20").param("to", "2026-11-10"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("起始日期不能晚於結束日期"));
+    }
+
+    @Test
+    @DisplayName("有給期間時回應帶回同一個期間")
+    void getStats_withRange_echoesRange() throws Exception {
+        mockMvc.perform(getAs(User.ROLE_ADMIN).param("from", "2026-10-01").param("to", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.from").value("2026-10-01"))
+                .andExpect(jsonPath("$.data.to").value("2026-12-31"));
+    }
+
+    @Test
+    @DisplayName("不論資料量多少，只發 2 次 SQL（期間內分組筆數 + 場地）")
+    void getStats_asAdmin_runsTwoStatements() throws Exception {
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
 
         mockMvc.perform(getAs(User.ROLE_ADMIN)).andExpect(status().isOk());
 
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
     }
 }
