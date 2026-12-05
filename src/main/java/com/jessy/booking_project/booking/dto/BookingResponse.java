@@ -62,7 +62,7 @@ public record BookingResponse(
                 nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         String rejectReason,
 
-        @Schema(description = "「加到 Google 日曆」連結，直接開新分頁即可。`rejected` 的預約是 null。",
+        @Schema(description = "「加到 Google 日曆」連結，直接開新分頁即可。只有 `approved` 有值，`pending` 與 `rejected` 是 null。",
                 example = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=...&dates=20260915T010000Z/20260915T040000Z",
                 nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         String googleCalendarUrl

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
@@ -110,7 +111,7 @@ class BookingServiceTest {
     @DisplayName("getCalendarFile：admin 可下載別人的預約")
     void getCalendarFile_whenAdmin_returnsFile() {
         when(bookingRepository.findWithRoomById(BOOKING_ID))
-                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OWNER_UID)));
+                .thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
 
         assertThat(service.getCalendarFile(BOOKING_ID, admin()).content())
                 .startsWith("BEGIN:VCALENDAR");
@@ -129,15 +130,16 @@ class BookingServiceTest {
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_CALENDAR_NOT_OWNER));
     }
 
-    @Test
-    @DisplayName("getCalendarFile：已拒絕的預約 → BOOKING_CALENDAR_REJECTED")
-    void getCalendarFile_whenRejected_throwsRejected() {
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class, names = {"PENDING", "REJECTED"})
+    @DisplayName("getCalendarFile：審核中或已拒絕 → BOOKING_CALENDAR_NOT_APPROVED")
+    void getCalendarFile_whenNotApproved_throwsNotApproved(BookingStatus status) {
         when(bookingRepository.findWithRoomById(BOOKING_ID))
-                .thenReturn(Optional.of(booking(BookingStatus.REJECTED, OWNER_UID)));
+                .thenReturn(Optional.of(booking(status, OWNER_UID)));
 
         assertThatThrownBy(() -> service.getCalendarFile(BOOKING_ID, user(OWNER_UID)))
                 .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_CALENDAR_REJECTED));
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_CALENDAR_NOT_APPROVED));
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -89,10 +90,11 @@ class BookingCalendarMapperTest {
                 .doesNotContain(" ");
     }
 
-    @Test
-    @DisplayName("已拒絕的預約沒有 Google 日曆連結")
-    void toGoogleCalendarUrl_whenRejected_returnsNull() {
-        assertThat(mapper.toGoogleCalendarUrl(booking(TimeSlot.MORNING, BookingStatus.REJECTED, "")))
+    @ParameterizedTest
+    @EnumSource(value = BookingStatus.class, names = {"PENDING", "REJECTED"})
+    @DisplayName("審核中或已拒絕的預約沒有 Google 日曆連結")
+    void toGoogleCalendarUrl_whenNotApproved_returnsNull(BookingStatus status) {
+        assertThat(mapper.toGoogleCalendarUrl(booking(TimeSlot.MORNING, status, "")))
                 .isNull();
     }
 }

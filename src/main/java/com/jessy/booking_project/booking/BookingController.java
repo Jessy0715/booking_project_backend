@@ -145,7 +145,7 @@ description = "需要登入。回的形狀與列表中的每一筆相同。")
     @Operation(
             summary = "下載預約的行事曆檔 .ics（本人或 admin）",
             description = """
-                    需要登入。只有本人或 admin 能下載；`pending` 與 `approved` 可下載，`rejected` 回 400。
+                    需要登入。只有本人或 admin 能下載；只有 `approved` 可下載，`pending` 與 `rejected` 回 400。
 
                     成功時回 `text/calendar` 檔案內容（不是 JSON）。要帶 Authorization header，
                     所以不能直接用 `<a href>`，請以 blob 方式取回再觸發下載。
@@ -158,10 +158,10 @@ description = "需要登入。回的形狀與列表中的每一筆相同。")
                             schema = @Schema(type = "string", format = "binary"))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "預約已被拒絕",
+                    description = "預約尚未核准（審核中或已拒絕）",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = """
-                                    { "success": false, "message": "已拒絕的預約無法加入行事曆" }"""))),
+                                    { "success": false, "message": "預約審核通過後才能加入行事曆" }"""))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "401", description = "沒帶 token 或已過期"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

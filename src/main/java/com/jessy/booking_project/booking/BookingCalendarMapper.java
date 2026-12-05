@@ -58,9 +58,17 @@ public class BookingCalendarMapper {
         return new BookingCalendarFile("booking-" + booking.getId() + ".ics", content);
     }
 
-    /** 被拒絕的預約不會發生，不給連結（回 null）。 */
+    /**
+     * 只有已核准的預約才能加入行事曆。
+     * 加進使用者行事曆的事件是一份複本，之後被拒絕也收不回來，所以審核中不開放。
+     */
+    public static boolean canAddToCalendar(Booking booking) {
+        return booking.getStatus() == BookingStatus.APPROVED;
+    }
+
+    /** 還不能加入行事曆的預約不給連結（回 null）。 */
     public String toGoogleCalendarUrl(Booking booking) {
-        if (booking.getStatus() == BookingStatus.REJECTED) {
+        if (!canAddToCalendar(booking)) {
             return null;
         }
         String dates = stamp(booking, booking.getTimeSlot().startTime())

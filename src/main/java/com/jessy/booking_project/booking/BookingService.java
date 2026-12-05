@@ -71,8 +71,8 @@ public class BookingService {
         if (!User.ROLE_ADMIN.equals(me.role()) && !Objects.equals(booking.getUserId(), me.uid())) {
             throw new BusinessException(ErrorCode.BOOKING_CALENDAR_NOT_OWNER);
         }
-        if (booking.getStatus() == BookingStatus.REJECTED) {
-            throw new BusinessException(ErrorCode.BOOKING_CALENDAR_REJECTED);
+        if (!BookingCalendarMapper.canAddToCalendar(booking)) {
+            throw new BusinessException(ErrorCode.BOOKING_CALENDAR_NOT_APPROVED);
         }
         return calendarMapper.toCalendarFile(booking);
     }
