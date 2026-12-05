@@ -66,6 +66,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/rooms/**").hasRole("ADMIN")
                         // 後台：/api/admin 底下一律限 admin（目前是儀表板統計，含營收）
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // 需登入：下載行事曆檔。「只能下載自己的」在 BookingService 檢查
+                        .requestMatchers(HttpMethod.GET, "/api/bookings/*/calendar.ics").authenticated()
                         // 後台：審核預約
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/**").hasRole("ADMIN")
                         // 其餘一律需要登入

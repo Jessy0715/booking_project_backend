@@ -3,6 +3,7 @@ package com.jessy.booking_project.common;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -115,7 +116,13 @@ public class GlobalExceptionHandler {
         return fail(ErrorCode.INTERNAL_ERROR);
     }
 
+    /**
+     * 明確指定 JSON：下載檔案的端點，client 可能只帶 Accept: text/calendar，
+     * 交給內容協商的話錯誤回應寫不出去，最後變成誤導人的 401。
+     */
     private ResponseEntity<ApiResponse<Void>> fail(ErrorCode code) {
-        return ResponseEntity.status(code.status()).body(ApiResponse.fail(code.message()));
+        return ResponseEntity.status(code.status())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.fail(code.message()));
     }
 }

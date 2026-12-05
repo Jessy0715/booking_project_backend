@@ -50,7 +50,9 @@ class BookingServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BookingService(bookingRepository, roomService, new BookingMapper());
+        BookingCalendarMapper calendarMapper = new BookingCalendarMapper();
+        service = new BookingService(bookingRepository, roomService,
+                new BookingMapper(calendarMapper), calendarMapper);
         room = new Room();
         room.setId(ROOM_ID);
         room.setTitle("A 棚");
@@ -90,6 +92,62 @@ class BookingServiceTest {
         service.countActiveBookings();
 
         verify(bookingRepository).countGrouped(List.of(BookingStatus.PENDING, BookingStatus.APPROVED));
+    }
+
+    // ---------- 行事曆下載 ----------
+
+    @Test
+    @DisplayName("getCalendarFile：本人下載自己的預約 → 回 .ics 檔")
+    void getCalendarFile_whenOwner_returnsFile() {
+        when(bookingRepository.findWithRoomById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
+
+        assertThat(service.getCalendarFile(BOOKING_ID, user(OWNER_UID)).fileName())
+                .isEqualTo("booking-10.ics");
+    }
+
+    @Test
+    @DisplayName("getCalendarFile：admin 可下載別人的預約")
+    void getCalendarFile_whenAdmin_returnsFile() {
+        when(bookingRepository.findWithRoomById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OWNER_UID)));
+
+        assertThat(service.getCalendarFile(BOOKING_ID, admin()).content())
+                .startsWith("BEGIN:VCALENDAR");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = 100L)
+    @DisplayName("getCalendarFile：別人的預約或沒有擁有者的舊資料 → BOOKING_CALENDAR_NOT_OWNER")
+    void getCalendarFile_whenNotOwner_throwsNotOwner(Long bookingUserId) {
+        when(bookingRepository.findWithRoomById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.APPROVED, bookingUserId)));
+
+        assertThatThrownBy(() -> service.getCalendarFile(BOOKING_ID, user(OTHER_UID)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_CALENDAR_NOT_OWNER));
+    }
+
+    @Test
+    @DisplayName("getCalendarFile：已拒絕的預約 → BOOKING_CALENDAR_REJECTED")
+    void getCalendarFile_whenRejected_throwsRejected() {
+        when(bookingRepository.findWithRoomById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.REJECTED, OWNER_UID)));
+
+        assertThatThrownBy(() -> service.getCalendarFile(BOOKING_ID, user(OWNER_UID)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_CALENDAR_REJECTED));
+    }
+
+    @Test
+    @DisplayName("getCalendarFile：預約不存在 → BOOKING_NOT_FOUND")
+    void getCalendarFile_whenMissing_throwsNotFound() {
+        when(bookingRepository.findWithRoomById(BOOKING_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getCalendarFile(BOOKING_ID, user(OWNER_UID)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_NOT_FOUND));
     }
 
     // ---------- 時段衝突 ----------

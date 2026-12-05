@@ -3,13 +3,17 @@ package com.jessy.booking_project.booking;
 import com.jessy.booking_project.booking.dto.BookingCreateRequest;
 import com.jessy.booking_project.booking.dto.BookingResponse;
 import com.jessy.booking_project.room.Room;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 @Component
+@RequiredArgsConstructor
 public class BookingMapper {
+
+    private final BookingCalendarMapper calendarMapper;
 
     private static final DateTimeFormatter CREATED_AT_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
@@ -38,6 +42,7 @@ public class BookingMapper {
                 booking.getReason(),
                 booking.getStatus().value(),           // PENDING → "pending"
                 CREATED_AT_FORMAT.format(booking.getCreatedAt()),
-                booking.getRejectReason());
+                booking.getRejectReason(),
+                calendarMapper.toGoogleCalendarUrl(booking));
     }
 }

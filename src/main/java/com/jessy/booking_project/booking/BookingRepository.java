@@ -1,5 +1,6 @@
 package com.jessy.booking_project.booking;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -34,6 +35,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
      */
     Optional<Booking> findFirstByRoom_IdAndBookingDateAndTimeSlotAndStatusIn(
             Long roomId, LocalDate bookingDate, TimeSlot timeSlot, Collection<BookingStatus> statuses);
+
+    /** 單筆預約連同場地一次撈回（行事曆內容要用場地名稱），省掉 LAZY 的第二次查詢。 */
+    @EntityGraph(attributePaths = "room")
+    Optional<Booking> findWithRoomById(Long id);
 
     /** 某棚某天所有有效預約（不分時段）。一次查完，Service 再分到三個時段 —— 舊版是查三次。 */
     List<Booking> findByRoom_IdAndBookingDateAndStatusIn(

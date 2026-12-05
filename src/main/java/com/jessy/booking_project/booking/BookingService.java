@@ -1,6 +1,7 @@
 package com.jessy.booking_project.booking;
 
 import com.jessy.booking_project.auth.User;
+import com.jessy.booking_project.booking.dto.BookingCalendarFile;
 import com.jessy.booking_project.booking.dto.BookingCreateRequest;
 import com.jessy.booking_project.booking.dto.BookingResponse;
 import com.jessy.booking_project.booking.dto.BookingReviewRequest;
@@ -34,6 +35,7 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final RoomService roomService;
     private final BookingMapper bookingMapper;
+    private final BookingCalendarMapper calendarMapper;
 
     /** 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。 */
     @Transactional(readOnly = true)
@@ -54,6 +56,25 @@ public class BookingService {
         Booking booking = bookingRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOOKING_NOT_FOUND));
         return bookingMapper.toResponse(booking);
+    }
+
+    /**
+     * 產生單筆預約的行事曆檔。只有本人或 admin 能下載（防 IDOR）。
+     *
+     * <p>先查權限再查狀態：別人不該從錯誤訊息得知這筆預約的審核結果。
+     */
+    @Transactional(readOnly = true)
+    public BookingCalendarFile getCalendarFile(Long id, AuthPrincipal me) {
+        Booking booking = bookingRepository.findWithRoomById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOOKING_NOT_FOUND));
+
+        if (!User.ROLE_ADMIN.equals(me.role()) && !Objects.equals(booking.getUserId(), me.uid())) {
+            throw new BusinessException(ErrorCode.BOOKING_CALENDAR_NOT_OWNER);
+        }
+        if (booking.getStatus() == BookingStatus.REJECTED) {
+            throw new BusinessException(ErrorCode.BOOKING_CALENDAR_REJECTED);
+        }
+        return calendarMapper.toCalendarFile(booking);
     }
 
     /**

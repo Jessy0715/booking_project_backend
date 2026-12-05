@@ -1,5 +1,6 @@
 package com.jessy.booking_project.booking;
 
+import com.jessy.booking_project.booking.dto.BookingCalendarFile;
 import com.jessy.booking_project.booking.dto.BookingCreateRequest;
 import com.jessy.booking_project.booking.dto.BookingResponse;
 import com.jessy.booking_project.booking.dto.BookingReviewRequest;
@@ -16,7 +17,11 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
@@ -36,6 +42,9 @@ import java.util.List;
 @RequiredArgsConstructor
 @Tag(name = "Bookings 預約")
 public class BookingController {
+
+    private static final MediaType CALENDAR_MEDIA_TYPE =
+            new MediaType("text", "calendar", StandardCharsets.UTF_8);
 
     private final BookingService bookingService;
 
@@ -125,6 +134,59 @@ description = "需要登入。回的形狀與列表中的每一筆相同。")
             @Parameter(description = "預約 id", example = "12", required = true)
             @PathVariable Long id) {
         return ApiResponse.ok(bookingService.getById(id));
+    }
+
+    /**
+     * 回的是檔案不是 JSON，所以不包 ApiResponse；失敗仍走 GlobalExceptionHandler 的 JSON 格式。
+     * 不在 mapping 上宣告 produces，否則錯誤回應會被限制成 text/calendar。
+     */
+    @GetMapping("/{id}/calendar.ics")
+    @SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME)
+    @Operation(
+            summary = "下載預約的行事曆檔 .ics（本人或 admin）",
+            description = """
+                    需要登入。只有本人或 admin 能下載；`pending` 與 `approved` 可下載，`rejected` 回 400。
+
+                    成功時回 `text/calendar` 檔案內容（不是 JSON）。要帶 Authorization header，
+                    所以不能直接用 `<a href>`，請以 blob 方式取回再觸發下載。
+                    """)
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "iCalendar 檔案",
+                    content = @Content(mediaType = "text/calendar",
+                            schema = @Schema(type = "string", format = "binary"))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "預約已被拒絕",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    { "success": false, "message": "已拒絕的預約無法加入行事曆" }"""))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "401", description = "沒帶 token 或已過期"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "403",
+                    description = "想下載別人的預約，但自己不是 admin",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    { "success": false, "message": "不能下載別人的預約" }"""))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "404",
+                    description = "預約不存在",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    { "success": false, "message": "預約不存在" }""")))
+    })
+    public ResponseEntity<byte[]> downloadCalendar(
+            @Parameter(description = "預約 id", example = "12", required = true)
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthPrincipal me) {
+        BookingCalendarFile file = bookingService.getCalendarFile(id, me);
+        return ResponseEntity.ok()
+                .contentType(CALENDAR_MEDIA_TYPE)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .body(file.content().getBytes(StandardCharsets.UTF_8));
     }
 
     /** @AuthenticationPrincipal 直接拿到 filter 放進去的 AuthPrincipal，不查 DB。 */
