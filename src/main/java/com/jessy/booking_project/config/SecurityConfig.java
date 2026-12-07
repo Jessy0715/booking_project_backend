@@ -68,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 需登入：下載行事曆檔。「只能下載自己的」在 BookingService 檢查
                         .requestMatchers(HttpMethod.GET, "/api/bookings/*/calendar.ics").authenticated()
+                        // 需登入：我的收藏。身分取自 token，只能動自己的收藏
+                        .requestMatchers("/api/favorites/**").authenticated()
                         // 後台：審核預約
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/**").hasRole("ADMIN")
                         // 其餘一律需要登入
