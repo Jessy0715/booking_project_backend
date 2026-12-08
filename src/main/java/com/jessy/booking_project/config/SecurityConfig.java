@@ -58,6 +58,9 @@ public class SecurityConfig {
                         // Demo 資料重置：放行，但 Controller 自己驗 X-Reset-Key。
                         // 不走 JWT 是因為外部 cron 服務沒辦法每小時換 token
                         .requestMatchers(HttpMethod.POST, "/api/demo/reset").permitAll()
+                        // 需登入：AI 場地推薦。一般會員可用（不限 admin），但要登入才能呼叫，避免匿名刷費用。
+                        // 要排在下面 /api/ai/** 的 admin 規則之前
+                        .requestMatchers(HttpMethod.POST, "/api/ai/room-recommendations").authenticated()
                         // 後台：AI 生成。每次呼叫都真的花錢，不能開放
                         .requestMatchers(HttpMethod.POST, "/api/ai/**").hasRole("ADMIN")
                         // 後台：場地的新增／修改／刪除

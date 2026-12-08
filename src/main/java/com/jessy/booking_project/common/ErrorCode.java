@@ -44,6 +44,7 @@ public enum ErrorCode {
     UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "圖片儲存失敗"),
     IMAGE_NOT_READABLE(HttpStatus.INTERNAL_SERVER_ERROR, "讀取圖片失敗"),
     AI_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI 生成失敗，請稍後再試"),
+    AI_RECOMMEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI 推薦暫時無法使用，請稍後再試，或直接瀏覽場地列表"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "伺服器內部錯誤");
 
     private final HttpStatus status;
