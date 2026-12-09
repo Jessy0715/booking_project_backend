@@ -2,6 +2,8 @@ package com.jessy.booking_project.room;
 
 import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
+import com.jessy.booking_project.review.ReviewRepository;
+import com.jessy.booking_project.review.RoomRatingRow;
 import com.jessy.booking_project.room.dto.RoomCreateRequest;
 import com.jessy.booking_project.room.dto.RoomOptionResponse;
 import com.jessy.booking_project.room.dto.RoomResponse;
@@ -16,7 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** 場地的業務邏輯。進出都是 DTO，Entity 只活在這個 class 內部。 */
 @Slf4j
@@ -29,6 +34,7 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
     private final RoomMapper roomMapper;
+    private final ReviewRepository reviewRepository;
 
     /** 發「圖片沒人用了」的事件。RoomService 不知道圖片存在哪，也不負責刪。 */
     private final ApplicationEventPublisher events;
@@ -37,7 +43,28 @@ public class RoomService {
     public RoomResponse getById(Long id) {
         Room room = roomRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
-        return roomMapper.toResponse(room);
+        return toResponses(List.of(room)).getFirst();
+    }
+
+    /**
+     * 一批場地 → Response，順序不變，並帶上平均星等與評價則數。
+     * 評價彙總一次查完（不是每間場地各查一次），給列表、收藏等「回場地陣列」的地方共用。
+     */
+    @Transactional(readOnly = true)
+    public List<RoomResponse> toResponses(List<Room> rooms) {
+        Map<Long, RoomRatingRow> ratings = ratingsOf(rooms);
+        return rooms.stream()
+                .map(room -> roomMapper.toResponse(room, ratings.get(room.getId())))
+                .toList();
+    }
+
+    private Map<Long, RoomRatingRow> ratingsOf(List<Room> rooms) {
+        if (rooms.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = rooms.stream().map(Room::getId).toList();
+        return reviewRepository.summarizeByRoomIds(ids).stream()
+                .collect(Collectors.toMap(RoomRatingRow::roomId, Function.identity()));
     }
 
     /**
@@ -61,8 +88,9 @@ public class RoomService {
                 RoomSpecifications.filter(blankToNull(keyword), minCapacity, blankToNull(facility)),
                 pageable);
 
-        // map 只換掉每一筆的型別，頁碼與總筆數原封不動帶著走
-        return rooms.map(roomMapper::toResponse);
+        // 先整頁算好評價彙總（1 次查詢），再逐筆轉換；頁碼與總筆數原封不動帶著走
+        Map<Long, RoomRatingRow> ratings = ratingsOf(rooms.getContent());
+        return rooms.map(room -> roomMapper.toResponse(room, ratings.get(room.getId())));
     }
 
     /**
@@ -101,7 +129,7 @@ public class RoomService {
             publishOrphaned(oldImage);
         }
 
-        return roomMapper.toResponse(room);
+        return toResponses(List.of(room)).getFirst();
     }
 
     @Transactional

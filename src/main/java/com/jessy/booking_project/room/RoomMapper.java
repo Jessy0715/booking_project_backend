@@ -1,5 +1,6 @@
 package com.jessy.booking_project.room;
 
+import com.jessy.booking_project.review.RoomRatingRow;
 import com.jessy.booking_project.room.dto.PriceRequest;
 import com.jessy.booking_project.room.dto.PriceResponse;
 import com.jessy.booking_project.room.dto.RoomCreateRequest;
@@ -21,7 +22,13 @@ public class RoomMapper {
     private static final DateTimeFormatter CREATED_AT_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
+    /** 不含評價資料的轉換（評價欄位為 0）；需要評價時用 {@link #toResponse(Room, RoomRatingRow)}。 */
     public RoomResponse toResponse(Room room) {
+        return toResponse(room, null);
+    }
+
+    /** @param rating 該場地的評價彙總；沒有任何評價時可傳 null */
+    public RoomResponse toResponse(Room room, RoomRatingRow rating) {
         return new RoomResponse(
                 room.getId(),
                 room.getRoomImg(),
@@ -32,8 +39,18 @@ public class RoomMapper {
                 room.getCapacity(),
                 toFacilityList(room.getFacilities()),
                 toPrice(room),
-                CREATED_AT_FORMAT.format(room.getCreatedAt())
+                CREATED_AT_FORMAT.format(room.getCreatedAt()),
+                roundedAverage(rating),
+                rating == null ? 0 : rating.count().intValue()
         );
+    }
+
+    /** 平均星等四捨五入到小數 1 位，避免 4.333333 這種長尾直接出現在畫面上。 */
+    private double roundedAverage(RoomRatingRow rating) {
+        if (rating == null || rating.average() == null) {
+            return 0.0;
+        }
+        return Math.round(rating.average() * 10) / 10.0;
     }
 
     /** Request → 新的 Entity。沒帶的欄位補預設值，契約說只有 title 必填。 */

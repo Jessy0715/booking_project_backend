@@ -40,7 +40,7 @@ class FavoriteServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new FavoriteService(favoriteRepository, roomService, new RoomMapper());
+        service = new FavoriteService(favoriteRepository, roomService);
     }
 
     private Room room(String title) {
@@ -95,7 +95,9 @@ class FavoriteServiceTest {
     @Test
     @DisplayName("listMine：把收藏的場地轉成 RoomResponse，順序不變")
     void listMine_mapsRoomsInOrder() {
-        when(favoriteRepository.findRoomsByUserId(7L)).thenReturn(List.of(room("B 棚"), room("A 棚")));
+        List<Room> rooms = List.of(room("B 棚"), room("A 棚"));
+        when(favoriteRepository.findRoomsByUserId(7L)).thenReturn(rooms);
+        when(roomService.toResponses(rooms)).thenReturn(rooms.stream().map(new RoomMapper()::toResponse).toList());
 
         List<RoomResponse> result = service.listMine(ME);
 
@@ -106,6 +108,7 @@ class FavoriteServiceTest {
     @DisplayName("listMine：沒有收藏時回空 List")
     void listMine_whenNone_returnsEmptyList() {
         when(favoriteRepository.findRoomsByUserId(7L)).thenReturn(List.of());
+        when(roomService.toResponses(List.of())).thenReturn(List.of());
 
         assertThat(service.listMine(ME)).isEmpty();
     }

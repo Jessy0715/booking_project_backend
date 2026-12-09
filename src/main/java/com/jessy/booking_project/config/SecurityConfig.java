@@ -46,7 +46,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                         // 公開：登入註冊本身不能要求登入，否則永遠進不來
                         .requestMatchers("/api/auth/**").permitAll()
-                        // 公開：首頁、場地介紹頁、預約日曆都是未登入可看
+                        // 需登入：評價預約。「只能評價自己的」在 ReviewService 檢查
+                        .requestMatchers(HttpMethod.POST, "/api/bookings/*/review").authenticated()
+                        // 公開：首頁、場地介紹頁、預約日曆、場地評價列表（/api/rooms/{id}/reviews）都是未登入可看
                         .requestMatchers(HttpMethod.GET, "/api/rooms/**").permitAll()
                         // 公開：API 文件
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()

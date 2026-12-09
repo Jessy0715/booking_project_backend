@@ -2,6 +2,8 @@ package com.jessy.booking_project.room;
 
 import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
+import com.jessy.booking_project.review.ReviewRepository;
+import com.jessy.booking_project.review.RoomRatingRow;
 import com.jessy.booking_project.room.dto.RoomResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,13 +34,15 @@ class RoomServiceTest {
     @Mock
     private RoomRepository roomRepository;
     @Mock
+    private ReviewRepository reviewRepository;
+    @Mock
     private ApplicationEventPublisher events;
 
     private RoomService service;
 
     @BeforeEach
     void setUp() {
-        service = new RoomService(roomRepository, new RoomMapper(), events);
+        service = new RoomService(roomRepository, new RoomMapper(), reviewRepository, events);
     }
 
     @SuppressWarnings("unchecked")
@@ -93,5 +97,34 @@ class RoomServiceTest {
         verify(roomRepository).findAll(any(Specification.class), captor.capture());
         assertThat(captor.getValue().getPageNumber()).isEqualTo(1);
         assertThat(captor.getValue().getPageSize()).isEqualTo(100);
+    }
+
+    private Room roomWithId(long id) {
+        Room room = new Room();
+        room.setId(id);
+        room.setTitle("棚" + id);
+        room.setCreatedAt(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+        return room;
+    }
+
+    @Test
+    @DisplayName("toResponses：有評價的場地帶四捨五入的平均星等與則數，沒評價的是 0")
+    void toResponses_attachesRatingSummary() {
+        when(reviewRepository.summarizeByRoomIds(List.of(1L, 2L)))
+                .thenReturn(List.of(new RoomRatingRow(1L, 4.3333, 3L)));
+
+        List<RoomResponse> result = service.toResponses(List.of(roomWithId(1), roomWithId(2)));
+
+        assertThat(result.get(0).averageRating()).isEqualTo(4.3);
+        assertThat(result.get(0).reviewCount()).isEqualTo(3);
+        assertThat(result.get(1).averageRating()).isZero();
+        assertThat(result.get(1).reviewCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("toResponses：空清單不查評價彙總")
+    void toResponses_whenEmpty_skipsRatingQuery() {
+        assertThat(service.toResponses(List.of())).isEmpty();
+        verify(reviewRepository, never()).summarizeByRoomIds(any());
     }
 }

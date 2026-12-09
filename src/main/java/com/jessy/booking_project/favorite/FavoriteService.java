@@ -1,6 +1,5 @@
 package com.jessy.booking_project.favorite;
 
-import com.jessy.booking_project.room.RoomMapper;
 import com.jessy.booking_project.room.RoomService;
 import com.jessy.booking_project.room.dto.RoomResponse;
 import com.jessy.booking_project.security.AuthPrincipal;
@@ -17,13 +16,10 @@ public class FavoriteService {
 
     private final FavoriteRepository favoriteRepository;
     private final RoomService roomService;
-    private final RoomMapper roomMapper;
 
     @Transactional(readOnly = true)
     public List<RoomResponse> listMine(AuthPrincipal me) {
-        return favoriteRepository.findRoomsByUserId(me.uid()).stream()
-                .map(roomMapper::toResponse)
-                .toList();
+        return roomService.toResponses(favoriteRepository.findRoomsByUserId(me.uid()));
     }
 
     /** 冪等：已收藏再加一次不報錯。場地不存在回 404。 */

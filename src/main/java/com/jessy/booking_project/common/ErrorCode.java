@@ -19,6 +19,8 @@ public enum ErrorCode {
     BOOKING_NOT_PENDING(HttpStatus.BAD_REQUEST, "只能取消審核中 (pending) 的預約"),
     REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "拒絕預約時必須填寫拒絕原因"),
     BOOKING_CALENDAR_NOT_APPROVED(HttpStatus.BAD_REQUEST, "預約審核通過後才能加入行事曆"),
+    REVIEW_BOOKING_NOT_APPROVED(HttpStatus.BAD_REQUEST, "預約審核通過後才能評價"),
+    REVIEW_TOO_EARLY(HttpStatus.BAD_REQUEST, "預約日期過後才能評價"),
     INVALID_DATE_RANGE(HttpStatus.BAD_REQUEST, "起始日期不能晚於結束日期"),
     INVALID_MIN_CAPACITY(HttpStatus.BAD_REQUEST, "容納人數 minCapacity 必須為正整數"),
     UNREADABLE_BODY(HttpStatus.BAD_REQUEST, "請求內容格式錯誤"),
@@ -33,12 +35,14 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "帳號或密碼錯誤"),
     BOOKING_NOT_OWNER(HttpStatus.FORBIDDEN, "不能取消別人的預約"),
     BOOKING_CALENDAR_NOT_OWNER(HttpStatus.FORBIDDEN, "不能下載別人的預約"),
+    REVIEW_NOT_OWNER(HttpStatus.FORBIDDEN, "不能評價別人的預約"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "權限不足"),
 
     // 409
     DUPLICATE_ACCOUNT(HttpStatus.CONFLICT, "此帳號已被使用"),
     BOOKING_SLOT_APPROVED(HttpStatus.CONFLICT, "該時段已核准，無法重複預約"),
     BOOKING_SLOT_PENDING(HttpStatus.CONFLICT, "該時段已有人申請中，請選擇其他時間"),
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "此預約已評價過"),
 
     // 500
     UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "圖片儲存失敗"),

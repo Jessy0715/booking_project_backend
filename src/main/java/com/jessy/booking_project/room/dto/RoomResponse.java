@@ -58,6 +58,15 @@ public record RoomResponse(
         @Schema(description = "建立時間，格式 `yyyy-MM-dd HH:mm:ss`（不是 ISO 8601）",
                 example = "2026-04-16 20:30:00",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        String createdAt
+        String createdAt,
+
+        @Schema(description = "平均星等（1～5，四捨五入到小數 1 位）。還沒有評價時是 `0`。",
+                example = "4.5",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        Double averageRating,
+
+        @Schema(description = "評價則數。還沒有評價時是 `0`。", example = "12",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        Integer reviewCount
 ) {
 }
