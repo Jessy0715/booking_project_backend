@@ -12,6 +12,7 @@ public enum ErrorCode {
     // 404
     ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "場地不存在"),
     BOOKING_NOT_FOUND(HttpStatus.NOT_FOUND, "預約不存在"),
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "通知不存在"),
     ROUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "找不到此路由"),
 
     // 400

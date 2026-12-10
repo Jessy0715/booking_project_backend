@@ -8,6 +8,7 @@ import com.jessy.booking_project.booking.dto.BookingReviewRequest;
 import com.jessy.booking_project.booking.dto.SlotAvailabilityResponse;
 import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
+import com.jessy.booking_project.notification.NotificationService;
 import com.jessy.booking_project.room.Room;
 import com.jessy.booking_project.room.RoomService;
 import com.jessy.booking_project.security.AuthPrincipal;
@@ -36,6 +37,7 @@ public class BookingService {
     private final RoomService roomService;
     private final BookingMapper bookingMapper;
     private final BookingCalendarMapper calendarMapper;
+    private final NotificationService notificationService;
 
     /** 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。 */
     @Transactional(readOnly = true)
@@ -165,6 +167,8 @@ public class BookingService {
         String rejectReason = rejectReasonFor(to, request.rejectReason());
         booking.setStatus(to);
         booking.setRejectReason(rejectReason);
+        // 同一個交易內建通知：狀態變更與通知一起成功或一起回滾
+        notificationService.notifyBookingReviewed(booking);
 
         // 狀態轉換 + 誰做的 = 稽核紀錄。「這筆為什麼被退回、誰退的」要能回答
         log.info("預約審核：id={}, {} → {}, admin={}(uid={})",

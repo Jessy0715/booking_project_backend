@@ -75,6 +75,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/bookings/*/calendar.ics").authenticated()
                         // 需登入：我的收藏。身分取自 token，只能動自己的收藏
                         .requestMatchers("/api/favorites/**").authenticated()
+                        // 需登入：站內通知。身分取自 token，只能看／改自己的
+                        .requestMatchers("/api/notifications/**").authenticated()
                         // 後台：審核預約
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/**").hasRole("ADMIN")
                         // 其餘一律需要登入

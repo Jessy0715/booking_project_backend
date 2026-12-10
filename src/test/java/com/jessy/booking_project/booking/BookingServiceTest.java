@@ -5,6 +5,7 @@ import com.jessy.booking_project.booking.dto.BookingResponse;
 import com.jessy.booking_project.booking.dto.BookingReviewRequest;
 import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
+import com.jessy.booking_project.notification.NotificationService;
 import com.jessy.booking_project.room.Room;
 import com.jessy.booking_project.room.RoomService;
 import com.jessy.booking_project.security.AuthPrincipal;
@@ -45,6 +46,8 @@ class BookingServiceTest {
     private BookingRepository bookingRepository;
     @Mock
     private RoomService roomService;
+    @Mock
+    private NotificationService notificationService;
 
     private BookingService service;
     private Room room;
@@ -53,7 +56,7 @@ class BookingServiceTest {
     void setUp() {
         BookingCalendarMapper calendarMapper = new BookingCalendarMapper();
         service = new BookingService(bookingRepository, roomService,
-                new BookingMapper(calendarMapper), calendarMapper);
+                new BookingMapper(calendarMapper), calendarMapper, notificationService);
         room = new Room();
         room.setId(ROOM_ID);
         room.setTitle("A 棚");
@@ -249,6 +252,19 @@ class BookingServiceTest {
                 BOOKING_ID, new BookingReviewRequest("rejected", "場地維修"), admin());
 
         assertThat(response.status()).isEqualTo("rejected");
+        verify(notificationService).notifyBookingReviewed(pending);
+    }
+
+    @Test
+    @DisplayName("review：已審核過 → 不產生通知")
+    void review_whenAlreadyReviewed_doesNotNotify() {
+        when(bookingRepository.findById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
+
+        assertThatThrownBy(() -> service.review(
+                BOOKING_ID, new BookingReviewRequest("rejected", "x"), admin()))
+                .isInstanceOf(BusinessException.class);
+        verify(notificationService, never()).notifyBookingReviewed(any());
     }
 
     // ---------- 退回原因 ----------
