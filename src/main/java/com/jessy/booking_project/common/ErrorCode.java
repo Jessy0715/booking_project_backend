@@ -22,6 +22,10 @@ public enum ErrorCode {
     BOOKING_CALENDAR_NOT_APPROVED(HttpStatus.BAD_REQUEST, "預約審核通過後才能加入行事曆"),
     REVIEW_BOOKING_NOT_APPROVED(HttpStatus.BAD_REQUEST, "預約審核通過後才能評價"),
     REVIEW_TOO_EARLY(HttpStatus.BAD_REQUEST, "預約日期過後才能評價"),
+    COUPON_NOT_FOUND(HttpStatus.BAD_REQUEST, "優惠碼不存在"),
+    COUPON_EXPIRED(HttpStatus.BAD_REQUEST, "優惠碼已過期"),
+    COUPON_VALUE_INVALID(HttpStatus.BAD_REQUEST, "百分比折扣必須介於 1 到 100"),
+    COUPON_EXPIRES_INVALID(HttpStatus.BAD_REQUEST, "到期時間格式錯誤，或已早於現在"),
     INVALID_DATE_RANGE(HttpStatus.BAD_REQUEST, "起始日期不能晚於結束日期"),
     INVALID_MIN_CAPACITY(HttpStatus.BAD_REQUEST, "容納人數 minCapacity 必須為正整數"),
     UNREADABLE_BODY(HttpStatus.BAD_REQUEST, "請求內容格式錯誤"),
@@ -44,6 +48,8 @@ public enum ErrorCode {
     BOOKING_SLOT_APPROVED(HttpStatus.CONFLICT, "該時段已核准，無法重複預約"),
     BOOKING_SLOT_PENDING(HttpStatus.CONFLICT, "該時段已有人申請中，請選擇其他時間"),
     REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "此預約已評價過"),
+    COUPON_CODE_DUPLICATE(HttpStatus.CONFLICT, "此優惠碼已存在"),
+    COUPON_EXHAUSTED(HttpStatus.CONFLICT, "優惠碼使用次數已達上限"),
 
     // 500
     UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "圖片儲存失敗"),

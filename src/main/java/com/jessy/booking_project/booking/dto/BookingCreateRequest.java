@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
@@ -47,6 +48,11 @@ public record BookingCreateRequest(
 
         @Schema(description = "用途說明，給 admin 審核參考", example = "商品拍攝",
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String reason
+        String reason,
+
+        @Size(max = 32, message = "優惠碼長度不能超過 32 個字")
+        @Schema(description = "優惠碼（選填，不分大小寫）。驗證失敗整筆預約不會建立。", example = "SPRING20",
+                requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String couponCode
 ) {
 }

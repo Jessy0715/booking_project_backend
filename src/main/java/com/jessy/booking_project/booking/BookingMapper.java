@@ -43,6 +43,18 @@ public class BookingMapper {
                 booking.getStatus().value(),           // PENDING → "pending"
                 CREATED_AT_FORMAT.format(booking.getCreatedAt()),
                 booking.getRejectReason(),
-                calendarMapper.toGoogleCalendarUrl(booking));
+                calendarMapper.toGoogleCalendarUrl(booking),
+                booking.getCouponCode(),
+                booking.getOriginalPrice(),
+                booking.getDiscountAmount(),
+                finalPrice(booking));
+    }
+
+    /** 沒用優惠碼（價格欄位為 null）時不回應付金額。 */
+    private Integer finalPrice(Booking booking) {
+        if (booking.getOriginalPrice() == null || booking.getDiscountAmount() == null) {
+            return null;
+        }
+        return booking.getOriginalPrice() - booking.getDiscountAmount();
     }
 }

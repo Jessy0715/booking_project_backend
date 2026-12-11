@@ -5,6 +5,8 @@ import com.jessy.booking_project.booking.dto.BookingResponse;
 import com.jessy.booking_project.booking.dto.BookingReviewRequest;
 import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
+import com.jessy.booking_project.coupon.CouponRedemption;
+import com.jessy.booking_project.coupon.CouponService;
 import com.jessy.booking_project.notification.NotificationService;
 import com.jessy.booking_project.room.Room;
 import com.jessy.booking_project.room.RoomService;
@@ -48,6 +50,8 @@ class BookingServiceTest {
     private RoomService roomService;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private CouponService couponService;
 
     private BookingService service;
     private Room room;
@@ -56,14 +60,19 @@ class BookingServiceTest {
     void setUp() {
         BookingCalendarMapper calendarMapper = new BookingCalendarMapper();
         service = new BookingService(bookingRepository, roomService,
-                new BookingMapper(calendarMapper), calendarMapper, notificationService);
+                new BookingMapper(calendarMapper), calendarMapper, notificationService, couponService);
         room = new Room();
         room.setId(ROOM_ID);
         room.setTitle("A 棚");
+        room.setPriceMorning(2000);
     }
 
     private BookingCreateRequest createRequest() {
-        return new BookingCreateRequest(ROOM_ID, "王小明", DATE, "morning", "商品拍攝");
+        return createRequest(null);
+    }
+
+    private BookingCreateRequest createRequest(String couponCode) {
+        return new BookingCreateRequest(ROOM_ID, "王小明", DATE, "morning", "商品拍攝", couponCode);
     }
 
     private Booking booking(BookingStatus status, Long userId) {
@@ -183,6 +192,77 @@ class BookingServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_SLOT_PENDING));
         verify(bookingRepository, never()).save(any());
+    }
+
+    // ---------- 優惠碼 ----------
+
+    private void givenFreeSlotAndEchoSave() {
+        when(roomService.requireRoom(ROOM_ID)).thenReturn(room);
+        when(bookingRepository.findFirstByRoom_IdAndBookingDateAndTimeSlotAndStatusIn(
+                any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            b.setId(BOOKING_ID);
+            b.setStatus(BookingStatus.PENDING);
+            b.setCreatedAt(Instant.parse("2026-09-01T00:00:00Z"));
+            return b;
+        });
+    }
+
+    @Test
+    @DisplayName("create：帶有效優惠碼 → 以場地時段價折抵，回應帶原價、折抵與應付金額")
+    void create_withCoupon_appliesDiscount() {
+        givenFreeSlotAndEchoSave();
+        when(couponService.redeem("SPRING20", 2000)).thenReturn(new CouponRedemption("SPRING20", 400));
+
+        BookingResponse response = service.create(createRequest("SPRING20"), user(OWNER_UID));
+
+        assertThat(response.couponCode()).isEqualTo("SPRING20");
+        assertThat(response.originalPrice()).isEqualTo(2000);
+        assertThat(response.discountAmount()).isEqualTo(400);
+        assertThat(response.finalPrice()).isEqualTo(1600);
+    }
+
+    @Test
+    @DisplayName("create：沒帶優惠碼 → 不呼叫優惠碼服務，價格欄位為 null")
+    void create_withoutCoupon_skipsCoupon() {
+        givenFreeSlotAndEchoSave();
+
+        BookingResponse response = service.create(createRequest("  "), user(OWNER_UID));
+
+        verify(couponService, never()).redeem(any(), org.mockito.ArgumentMatchers.anyInt());
+        assertThat(response.couponCode()).isNull();
+        assertThat(response.finalPrice()).isNull();
+    }
+
+    @Test
+    @DisplayName("create：優惠碼驗證失敗 → 錯誤往上拋且不儲存預約")
+    void create_whenCouponInvalid_throwsAndDoesNotSave() {
+        when(roomService.requireRoom(ROOM_ID)).thenReturn(room);
+        when(bookingRepository.findFirstByRoom_IdAndBookingDateAndTimeSlotAndStatusIn(
+                any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        when(couponService.redeem("BAD", 2000))
+                .thenThrow(new BusinessException(ErrorCode.COUPON_NOT_FOUND));
+
+        assertThatThrownBy(() -> service.create(createRequest("BAD"), user(OWNER_UID)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.COUPON_NOT_FOUND));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create：時段已被占走 → 不驗證也不消耗優惠碼")
+    void create_whenSlotTaken_doesNotTouchCoupon() {
+        when(roomService.requireRoom(ROOM_ID)).thenReturn(room);
+        when(bookingRepository.findFirstByRoom_IdAndBookingDateAndTimeSlotAndStatusIn(
+                any(), any(), any(), any()))
+                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OTHER_UID)));
+
+        assertThatThrownBy(() -> service.create(createRequest("SPRING20"), user(OWNER_UID)))
+                .isInstanceOf(BusinessException.class);
+        verify(couponService, never()).redeem(any(), org.mockito.ArgumentMatchers.anyInt());
     }
 
     @Test

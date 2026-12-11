@@ -88,6 +88,17 @@ public class Booking {
     @Column(name = "reject_reason", length = REJECT_REASON_MAX_LENGTH)
     private String rejectReason;
 
+    /** 使用的優惠碼，沒用優惠碼或舊資料為 null。新增的欄位一律可為 null，ddl-auto 才能加到已有資料的表。 */
+    @Column(name = "coupon_code", length = 32)
+    private String couponCode;
+
+    /** 使用優惠碼當下的原價快照（場地之後調價不影響已建立的預約），沒用優惠碼為 null。 */
+    @Column(name = "original_price")
+    private Integer originalPrice;
+
+    @Column(name = "discount_amount")
+    private Integer discountAmount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

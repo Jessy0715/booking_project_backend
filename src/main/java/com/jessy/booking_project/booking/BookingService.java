@@ -8,6 +8,8 @@ import com.jessy.booking_project.booking.dto.BookingReviewRequest;
 import com.jessy.booking_project.booking.dto.SlotAvailabilityResponse;
 import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
+import com.jessy.booking_project.coupon.CouponRedemption;
+import com.jessy.booking_project.coupon.CouponService;
 import com.jessy.booking_project.notification.NotificationService;
 import com.jessy.booking_project.room.Room;
 import com.jessy.booking_project.room.RoomService;
@@ -38,6 +40,7 @@ public class BookingService {
     private final BookingMapper bookingMapper;
     private final BookingCalendarMapper calendarMapper;
     private final NotificationService notificationService;
+    private final CouponService couponService;
 
     /** 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。 */
     @Transactional(readOnly = true)
@@ -136,13 +139,38 @@ public class BookingService {
                     throw new BusinessException(code);
                 });
 
-        Booking saved = bookingRepository.save(bookingMapper.toEntity(request, room, me.uid()));
+        Booking newBooking = bookingMapper.toEntity(request, room, me.uid());
+        applyCoupon(newBooking, request.couponCode(), room, slot);
+        Booking saved = bookingRepository.save(newBooking);
 
         // 業務里程碑：之後查「這個時段到底是誰約走的」靠這一行
         log.info("預約建立：id={}, roomId={}, date={}, slot={}, uid={}",
                 saved.getId(), room.getId(), request.date(), slot, me.uid());
 
         return bookingMapper.toResponse(saved);
+    }
+
+    /**
+     * 有帶優惠碼才折抵。放在時段衝突檢查之後：時段被占走時不必白白驗證優惠碼；
+     * 額度扣除與預約寫入在同一個交易，後者失敗前者一起回滾。
+     */
+    private void applyCoupon(Booking booking, String couponCode, Room room, TimeSlot slot) {
+        if (couponCode == null || couponCode.isBlank()) {
+            return;
+        }
+        int originalPrice = priceOf(room, slot);
+        CouponRedemption redemption = couponService.redeem(couponCode, originalPrice);
+        booking.setCouponCode(redemption.code());
+        booking.setOriginalPrice(originalPrice);
+        booking.setDiscountAmount(redemption.discountAmount());
+    }
+
+    private int priceOf(Room room, TimeSlot slot) {
+        return switch (slot) {
+            case MORNING -> room.getPriceMorning();
+            case AFTERNOON -> room.getPriceAfternoon();
+            case NIGHT -> room.getPriceNight();
+        };
     }
 
     /**

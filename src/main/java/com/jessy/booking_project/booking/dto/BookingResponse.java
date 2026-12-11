@@ -65,6 +65,22 @@ public record BookingResponse(
         @Schema(description = "「加到 Google 日曆」連結，直接開新分頁即可。只有 `approved` 有值，`pending` 與 `rejected` 是 null。",
                 example = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=...&dates=20260915T010000Z/20260915T040000Z",
                 nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String googleCalendarUrl
+        String googleCalendarUrl,
+
+        @Schema(description = "使用的優惠碼。沒用優惠碼與舊資料是 null。", example = "SPRING20",
+                nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String couponCode,
+
+        @Schema(description = "使用優惠碼當下的原價（元）。沒用優惠碼是 null。", example = "2000",
+                nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Integer originalPrice,
+
+        @Schema(description = "優惠碼折抵金額（元）。沒用優惠碼是 null。", example = "400",
+                nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Integer discountAmount,
+
+        @Schema(description = "折抵後應付金額（元）= originalPrice - discountAmount。沒用優惠碼是 null。", example = "1600",
+                nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Integer finalPrice
 ) {
 }
