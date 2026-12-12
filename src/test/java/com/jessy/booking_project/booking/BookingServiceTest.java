@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
@@ -52,6 +53,8 @@ class BookingServiceTest {
     private NotificationService notificationService;
     @Mock
     private CouponService couponService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private BookingService service;
     private Room room;
@@ -60,8 +63,8 @@ class BookingServiceTest {
     void setUp() {
         BookingCalendarMapper calendarMapper = new BookingCalendarMapper();
         service = new BookingService(bookingRepository, roomService,
-                new BookingMapper(calendarMapper), calendarMapper, notificationService, couponService);
-        room = new Room();
+                new BookingMapper(calendarMapper), calendarMapper, notificationService, couponService, eventPublisher);
+        room =new Room();
         room.setId(ROOM_ID);
         room.setTitle("A 棚");
         room.setPriceMorning(2000);
@@ -285,6 +288,21 @@ class BookingServiceTest {
         assertThat(response.id()).isEqualTo(BOOKING_ID);
         assertThat(response.userId()).isEqualTo(OWNER_UID);
         assertThat(response.status()).isEqualTo("pending");
+        verify(eventPublisher).publishEvent(new SlotChangedEvent(ROOM_ID, "2026-09-15", "morning", "booked"));
+    }
+
+    @Test
+    @DisplayName("create：時段已被占 → 不發事件")
+    void create_whenSlotTaken_doesNotPublishEvent() {
+        when(roomService.requireRoom(ROOM_ID)).thenReturn(room);
+        when(bookingRepository.findFirstByRoom_IdAndBookingDateAndTimeSlotAndStatusIn(
+                any(), any(), any(), any()))
+                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OTHER_UID)));
+
+        assertThatThrownBy(() -> service.create(createRequest(), user(OWNER_UID)))
+                .isInstanceOf(BusinessException.class);
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -333,6 +351,18 @@ class BookingServiceTest {
 
         assertThat(response.status()).isEqualTo("rejected");
         verify(notificationService).notifyBookingReviewed(pending);
+        verify(eventPublisher).publishEvent(new SlotChangedEvent(ROOM_ID, "2026-09-15", "morning", "released"));
+    }
+
+    @Test
+    @DisplayName("review：核准 → 時段仍被佔用，不發事件")
+    void review_whenApproved_doesNotPublishEvent() {
+        when(bookingRepository.findById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OWNER_UID)));
+
+        service.review(BOOKING_ID, new BookingReviewRequest("approved", null), admin());
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -438,6 +468,29 @@ class BookingServiceTest {
         service.cancel(BOOKING_ID, user(OWNER_UID));
 
         verify(bookingRepository).delete(pending);
+    }
+
+    @Test
+    @DisplayName("cancel：成功取消 → 發出 released 事件")
+    void cancel_whenSuccess_publishesReleasedEvent() {
+        when(bookingRepository.findById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OWNER_UID)));
+
+        service.cancel(BOOKING_ID, user(OWNER_UID));
+
+        verify(eventPublisher).publishEvent(new SlotChangedEvent(ROOM_ID, "2026-09-15", "morning", "released"));
+    }
+
+    @Test
+    @DisplayName("cancel：非本人 → 不發事件")
+    void cancel_whenNotOwner_doesNotPublishEvent() {
+        when(bookingRepository.findById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.PENDING, OWNER_UID)));
+
+        assertThatThrownBy(() -> service.cancel(BOOKING_ID, user(OTHER_UID)))
+                .isInstanceOf(BusinessException.class);
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test

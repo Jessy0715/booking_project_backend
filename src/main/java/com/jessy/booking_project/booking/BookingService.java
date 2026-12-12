@@ -16,6 +16,7 @@ import com.jessy.booking_project.room.RoomService;
 import com.jessy.booking_project.security.AuthPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,7 @@ public class BookingService {
     private final BookingCalendarMapper calendarMapper;
     private final NotificationService notificationService;
     private final CouponService couponService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。 */
     @Transactional(readOnly = true)
@@ -142,6 +144,7 @@ public class BookingService {
         Booking newBooking = bookingMapper.toEntity(request, room, me.uid());
         applyCoupon(newBooking, request.couponCode(), room, slot);
         Booking saved = bookingRepository.save(newBooking);
+        eventPublisher.publishEvent(SlotChangedEvent.booked(saved));
 
         // 業務里程碑：之後查「這個時段到底是誰約走的」靠這一行
         log.info("預約建立：id={}, roomId={}, date={}, slot={}, uid={}",
@@ -197,6 +200,9 @@ public class BookingService {
         booking.setRejectReason(rejectReason);
         // 同一個交易內建通知：狀態變更與通知一起成功或一起回滾
         notificationService.notifyBookingReviewed(booking);
+        if (to == BookingStatus.REJECTED) {
+            eventPublisher.publishEvent(SlotChangedEvent.released(booking));
+        }
 
         // 狀態轉換 + 誰做的 = 稽核紀錄。「這筆為什麼被退回、誰退的」要能回答
         log.info("預約審核：id={}, {} → {}, admin={}(uid={})",
@@ -237,6 +243,7 @@ public class BookingService {
             throw new BusinessException(ErrorCode.BOOKING_NOT_PENDING);
         }
         bookingRepository.delete(booking);
+        eventPublisher.publishEvent(SlotChangedEvent.released(booking));
 
         // 記 isAdmin：admin 代為取消別人的預約是敏感操作，要能查
         log.info("預約取消：id={}, 操作者uid={}, isAdmin={}", booking.getId(), me.uid(), isAdmin);
