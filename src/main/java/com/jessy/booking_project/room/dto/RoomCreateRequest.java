@@ -2,6 +2,7 @@ package com.jessy.booking_project.room.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
@@ -55,6 +56,18 @@ public record RoomCreateRequest(
 
         @Schema(description = "三個時段的價格，送數字。整個物件可省略。",
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        PriceRequest price
+        PriceRequest price,
+
+        @Size(max = RoomCreateRequest.MAX_EXTRA_IMAGES, message = "其他照片最多 10 張")
+        @Schema(description = "封面以外的照片網址，依顯示順序，整份取代。省略時 PUT 保留原有照片，送 `[]` 清空。",
+                example = "[\"https://res.cloudinary.com/demo/image/upload/v1699999999/booking/rooms/def456.jpg\"]",
+                requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        List<@NotBlank(message = "照片網址不可空白")
+             @Size(max = RoomCreateRequest.MAX_IMAGE_URL_LENGTH, message = "照片網址過長") String> extraImages
 ) {
+
+    public static final int MAX_EXTRA_IMAGES = 10;
+
+    /** 對齊資料庫欄位長度（varchar 255），超過要回 400 而不是寫入時爆 500。 */
+    public static final int MAX_IMAGE_URL_LENGTH = 255;
 }

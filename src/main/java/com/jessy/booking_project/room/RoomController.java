@@ -215,7 +215,7 @@ public class RoomController {
             description = """
                     只有 `title` 必填，其餘省略時補預設值（文字 `""`、數字 `0`、陣列 `[]`）。
 
-                    有照片時先呼叫 `POST /api/uploads/images` 拿 url，再填進 `roomImg`。
+                    有照片時先呼叫 `POST /api/uploads/images` 拿 url，封面填進 `roomImg`，其他照片填進 `extraImages`。
                     """)
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -252,7 +252,9 @@ public class RoomController {
                     **這是全量覆蓋**：沒帶的欄位會被補成預設值，不是保留原值。
                     請先 GET 拿到完整資料，改掉要改的再整包送回。
 
-                    `roomImg` 換成新網址時，舊照片由後端自動刪除。
+                    例外：`extraImages` 省略時保留原有照片，送 `[]` 才清空。
+
+                    `roomImg` 換掉或從 `extraImages` 移除、且沒有再被使用的照片，由後端自動刪除。
                     """)
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

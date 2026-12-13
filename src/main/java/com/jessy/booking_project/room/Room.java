@@ -1,10 +1,14 @@
 package com.jessy.booking_project.room;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -12,8 +16,13 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 場地。對應資料表 rooms。這是資料庫的形狀，不是 API 的形狀。
@@ -34,6 +43,21 @@ public class Room {
 
     @Column(name = "room_img", nullable = false)
     private String roomImg;
+
+    /**
+     * 封面以外的照片，依顯示順序。獨立一張 room_images 表，roomImg 仍是封面。
+     *
+     * <p>BatchSize：列表一次把整頁場地的照片撈齊，避免每間場地各查一次（分頁查詢不能用 fetch join）。
+     * OnDelete：批次刪除是直接下 DELETE，靠資料庫的 cascade 清掉照片列。
+     */
+    @ElementCollection
+    @CollectionTable(name = "room_images", joinColumns = @JoinColumn(name = "room_id"))
+    @OrderColumn(name = "sort_order")
+    @Column(name = "url", nullable = false)
+    @BatchSize(size = 100)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @Builder.Default
+    private List<String> extraImages = new ArrayList<>();
 
     @Column(nullable = false)
     private String title;

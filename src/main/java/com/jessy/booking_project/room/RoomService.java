@@ -19,9 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** 場地的業務邏輯。進出都是 DTO，Entity 只活在這個 class 內部。 */
 @Slf4j
@@ -117,30 +117,31 @@ public class RoomService {
         Room room = roomRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
 
-        // 先記住舊圖網址，等下要比對有沒有被換掉
-        String oldImage = room.getRoomImg();
+        // 先記住舊圖網址，等下要比對哪些被換掉或移除
+        List<String> oldImages = imagesOf(room);
 
         // 不用呼叫 save()：交易內撈出的 Entity 受 Hibernate 管理，
         // 方法結束時它會自己比對有沒有被改過並發 UPDATE（髒檢查）。
         roomMapper.applyRequest(room, request);
 
-        // 圖真的換了才發事件。沒換圖的編輯（只改價格）不能把圖刪掉
-        if (!Objects.equals(oldImage, room.getRoomImg())) {
-            publishOrphaned(oldImage);
-        }
+        // 只刪真的不再使用的圖。沒換圖的編輯、或只是把某張照片換成封面，都不能刪檔
+        List<String> newImages = imagesOf(room);
+        oldImages.stream()
+                .filter(url -> !newImages.contains(url))
+                .forEach(this::publishOrphaned);
 
         return toResponses(List.of(room)).getFirst();
     }
 
     @Transactional
     public void delete(Long id) {
-        // 改用 findById：要先拿到 roomImg 才知道等下該刪哪張圖
+        // 改用 findById：要先拿到照片網址才知道等下該刪哪些圖
         Room room = roomRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
 
-        String image = room.getRoomImg();
+        List<String> images = imagesOf(room);
         roomRepository.delete(room);
-        publishOrphaned(image);
+        images.forEach(this::publishOrphaned);
     }
 
     /**
@@ -162,7 +163,8 @@ public class RoomService {
             throw new BusinessException(ErrorCode.ROOM_NOT_FOUND);
         }
 
-        List<String> images = rooms.stream().map(Room::getRoomImg).toList();
+        // 刪除前先取網址：照片列會跟著場地一起消失
+        List<String> images = rooms.stream().flatMap(room -> imagesOf(room).stream()).toList();
 
         // deleteAllInBatch 發一句 DELETE ... WHERE id IN (...)，
         // 不是每筆各發一句，10 筆就少 9 次來回
@@ -186,6 +188,13 @@ public class RoomService {
     public int resetToSeedData() {
         roomRepository.deleteAllInBatch();
         return roomRepository.saveAll(RoomSeedData.rooms()).size();
+    }
+
+    /** 這個場地用到的全部圖片：封面加其他照片。回複本，之後修改 Entity 不受影響。 */
+    private List<String> imagesOf(Room room) {
+        return Stream.concat(Stream.ofNullable(room.getRoomImg()), room.getExtraImages().stream())
+                .distinct()
+                .toList();
     }
 
     /**

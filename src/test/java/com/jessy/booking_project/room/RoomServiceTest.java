@@ -4,6 +4,7 @@ import com.jessy.booking_project.common.BusinessException;
 import com.jessy.booking_project.common.ErrorCode;
 import com.jessy.booking_project.review.ReviewRepository;
 import com.jessy.booking_project.review.RoomRatingRow;
+import com.jessy.booking_project.room.dto.RoomCreateRequest;
 import com.jessy.booking_project.room.dto.RoomResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,11 +20,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -119,6 +122,77 @@ class RoomServiceTest {
         assertThat(result.get(0).reviewCount()).isEqualTo(3);
         assertThat(result.get(1).averageRating()).isZero();
         assertThat(result.get(1).reviewCount()).isZero();
+    }
+
+    private void stubRoomWithImages(String cover, String... extras) {
+        Room room = roomWithId(1);
+        room.setRoomImg(cover);
+        room.getExtraImages().addAll(List.of(extras));
+        when(roomRepository.findById(1L)).thenReturn(Optional.of(room));
+    }
+
+    private RoomCreateRequest requestWithImages(String cover, List<String> extras) {
+        return new RoomCreateRequest("棚", cover, null, null, null, null, null, null, extras);
+    }
+
+    private List<String> orphanedUrls(int expected) {
+        ArgumentCaptor<ImageOrphanedEvent> captor = ArgumentCaptor.forClass(ImageOrphanedEvent.class);
+        verify(events, times(expected)).publishEvent(captor.capture());
+        return captor.getAllValues().stream().map(ImageOrphanedEvent::imageUrl).toList();
+    }
+
+    @Test
+    @DisplayName("update：移除其中一張照片時，只宣告那一張沒人用")
+    void update_whenExtraImageRemoved_orphansOnlyThatImage() {
+        stubRoomWithImages("cover", "a", "b");
+
+        RoomResponse result = service.update(1L, requestWithImages("cover", List.of("b")));
+
+        assertThat(result.extraImages()).containsExactly("b");
+        assertThat(orphanedUrls(1)).containsExactly("a");
+    }
+
+    @Test
+    @DisplayName("update：沒帶 extraImages 時保留原有照片，不刪任何圖")
+    void update_whenExtraImagesOmitted_keepsThem() {
+        stubRoomWithImages("cover", "a", "b");
+
+        RoomResponse result = service.update(1L, requestWithImages("cover", null));
+
+        assertThat(result.extraImages()).containsExactly("a", "b");
+        assertThat(orphanedUrls(0)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("update：送空陣列時清空照片並宣告全部沒人用")
+    void update_whenExtraImagesEmpty_removesAll() {
+        stubRoomWithImages("cover", "a", "b");
+
+        RoomResponse result = service.update(1L, requestWithImages("cover", List.of()));
+
+        assertThat(result.extraImages()).isEmpty();
+        assertThat(orphanedUrls(2)).containsExactly("a", "b");
+    }
+
+    @Test
+    @DisplayName("update：把其他照片換成封面時不刪那張圖，只刪舊封面")
+    void update_whenExtraPromotedToCover_keepsThatImage() {
+        stubRoomWithImages("cover", "a", "b");
+
+        RoomResponse result = service.update(1L, requestWithImages("a", List.of("a", "b", "b")));
+
+        assertThat(result.extraImages()).containsExactly("b");
+        assertThat(orphanedUrls(1)).containsExactly("cover");
+    }
+
+    @Test
+    @DisplayName("delete：封面與其他照片都宣告沒人用")
+    void delete_orphansAllImages() {
+        stubRoomWithImages("cover", "a");
+
+        service.delete(1L);
+
+        assertThat(orphanedUrls(2)).containsExactly("cover", "a");
     }
 
     @Test

@@ -41,7 +41,9 @@ public class RoomMapper {
                 toPrice(room),
                 CREATED_AT_FORMAT.format(room.getCreatedAt()),
                 roundedAverage(rating),
-                rating == null ? 0 : rating.count().intValue()
+                rating == null ? 0 : rating.count().intValue(),
+                // 複製一份：DTO 不能帶著 Hibernate 的延遲載入集合離開交易
+                List.copyOf(room.getExtraImages())
         );
     }
 
@@ -64,6 +66,7 @@ public class RoomMapper {
     public void applyRequest(Room room, RoomCreateRequest request) {
         room.setTitle(request.title());
         room.setRoomImg(orEmpty(request.roomImg()));
+        applyExtraImages(room, request.extraImages());
         room.setDescription(orEmpty(request.desc()));
         room.setFloor(orEmpty(request.floor()));
         room.setArea(orZero(request.area()));
@@ -74,6 +77,25 @@ public class RoomMapper {
         room.setPriceMorning(orZero(price == null ? null : price.morning()));
         room.setPriceAfternoon(orZero(price == null ? null : price.afternoon()));
         room.setPriceNight(orZero(price == null ? null : price.night()));
+    }
+
+    /**
+     * 整份取代其他照片；沒帶（null）則保留原有的，避免不認得這個欄位的呼叫端一儲存就把照片刪光。
+     * 重複的、以及和封面相同的網址會濾掉，輪播才不會出現兩張一樣的。
+     */
+    private void applyExtraImages(Room room, List<String> requested) {
+        List<String> source = requested == null ? room.getExtraImages() : requested;
+        List<String> cleaned = source.stream()
+                .map(String::trim)
+                .filter(url -> !url.equals(room.getRoomImg()))
+                .distinct()
+                .toList();
+
+        // 沒變就不動集合，否則只改價格也會重寫整張照片表
+        if (!cleaned.equals(room.getExtraImages())) {
+            room.getExtraImages().clear();
+            room.getExtraImages().addAll(cleaned);
+        }
     }
 
     /** ["閃燈組", "柔光箱"] → "閃燈組,柔光箱"。toFacilityList 的反向操作。 */

@@ -67,6 +67,11 @@ public record RoomResponse(
 
         @Schema(description = "評價則數。還沒有評價時是 `0`。", example = "12",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        Integer reviewCount
+        Integer reviewCount,
+
+        @Schema(description = "封面（`roomImg`）以外的照片網址，依顯示順序。沒有時是空陣列。",
+                example = "[\"https://res.cloudinary.com/demo/image/upload/v1699999999/booking/rooms/def456.jpg\"]",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        List<String> extraImages
 ) {
 }
