@@ -8,6 +8,7 @@ import com.jessy.booking_project.common.ErrorCode;
 import com.jessy.booking_project.coupon.CouponRedemption;
 import com.jessy.booking_project.coupon.CouponService;
 import com.jessy.booking_project.notification.NotificationService;
+import com.jessy.booking_project.review.ReviewRepository;
 import com.jessy.booking_project.room.Room;
 import com.jessy.booking_project.room.RoomService;
 import com.jessy.booking_project.security.AuthPrincipal;
@@ -27,6 +28,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,6 +57,8 @@ class BookingServiceTest {
     private CouponService couponService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private ReviewRepository reviewRepository;
 
     private BookingService service;
     private Room room;
@@ -63,7 +67,7 @@ class BookingServiceTest {
     void setUp() {
         BookingCalendarMapper calendarMapper = new BookingCalendarMapper();
         service = new BookingService(bookingRepository, roomService,
-                new BookingMapper(calendarMapper), calendarMapper, notificationService, couponService, eventPublisher);
+                new BookingMapper(calendarMapper), calendarMapper, notificationService, couponService, eventPublisher, reviewRepository);
         room =new Room();
         room.setId(ROOM_ID);
         room.setTitle("A 棚");
@@ -547,5 +551,41 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.cancel(BOOKING_ID, user(OWNER_UID)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("search：已評價的預約 reviewed=true，其餘 false，評價狀態一次查完")
+    void search_marksReviewedBookings() {
+        Booking reviewed = booking(BookingStatus.APPROVED, OWNER_UID);
+        Booking notReviewed = booking(BookingStatus.APPROVED, OWNER_UID);
+        notReviewed.setId(11L);
+        when(bookingRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(reviewed, notReviewed));
+        when(reviewRepository.findReviewedBookingIds(List.of(BOOKING_ID, 11L))).thenReturn(Set.of(BOOKING_ID));
+
+        List<BookingResponse> result = service.search(OWNER_UID, null, null);
+
+        assertThat(result).extracting(BookingResponse::id, BookingResponse::reviewed)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(BOOKING_ID, true),
+                        org.assertj.core.groups.Tuple.tuple(11L, false));
+    }
+
+    @Test
+    @DisplayName("search：沒有預約時不查評價")
+    void search_empty_skipsReviewQuery() {
+        when(bookingRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Sort.class))).thenReturn(List.of());
+
+        assertThat(service.search(OWNER_UID, null, null)).isEmpty();
+        verify(reviewRepository, never()).findReviewedBookingIds(any());
+    }
+
+    @Test
+    @DisplayName("getById：帶出是否已評價")
+    void getById_includesReviewed() {
+        when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
+        when(reviewRepository.existsByBookingId(BOOKING_ID)).thenReturn(true);
+
+        assertThat(service.getById(BOOKING_ID).reviewed()).isTrue();
     }
 }

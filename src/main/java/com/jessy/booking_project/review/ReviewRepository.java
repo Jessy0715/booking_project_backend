@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
@@ -31,6 +32,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
                        @Param("rating") int rating, @Param("content") String content);
 
     Optional<Review> findByBookingId(Long bookingId);
+
+    boolean existsByBookingId(Long bookingId);
+
+    /** 這批預約中已評價的 id（列表頁 1 次查詢，不是每筆 1 次）。 */
+    @Query("SELECT r.bookingId FROM Review r WHERE r.bookingId IN :bookingIds")
+    Set<Long> findReviewedBookingIds(@Param("bookingIds") Collection<Long> bookingIds);
 
     /** 某場地的評價，新的在前。用 Pageable 限制筆數；mapper 不碰 room，所以不會 N+1。 */
     List<Review> findByRoom_IdOrderByCreatedAtDescIdDesc(Long roomId, Pageable pageable);

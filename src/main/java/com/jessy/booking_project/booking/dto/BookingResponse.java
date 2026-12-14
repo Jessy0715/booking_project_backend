@@ -81,6 +81,10 @@ public record BookingResponse(
 
         @Schema(description = "折抵後應付金額（元）= originalPrice - discountAmount。沒用優惠碼是 null。", example = "1600",
                 nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        Integer finalPrice
+        Integer finalPrice,
+
+        @Schema(description = "這筆預約是否已評價。每筆預約只能評價一次，前端據此停用「評價」按鈕。", example = "false",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        boolean reviewed
 ) {
 }

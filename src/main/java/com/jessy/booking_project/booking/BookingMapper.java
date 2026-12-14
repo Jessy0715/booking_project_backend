@@ -30,7 +30,12 @@ public class BookingMapper {
                 .build();
     }
 
+    /** 不需要評價狀態的情境（新建、審核），reviewed 一律為 false。 */
     public BookingResponse toResponse(Booking booking) {
+        return toResponse(booking, false);
+    }
+
+    public BookingResponse toResponse(Booking booking, boolean reviewed) {
         return new BookingResponse(
                 booking.getId(),
                 booking.getRoom().getId(),        // ← 走關聯。LAZY 時這裡才發 SQL 查 Room
@@ -47,7 +52,8 @@ public class BookingMapper {
                 booking.getCouponCode(),
                 booking.getOriginalPrice(),
                 booking.getDiscountAmount(),
-                finalPrice(booking));
+                finalPrice(booking),
+                reviewed);
     }
 
     /** 沒用優惠碼（價格欄位為 null）時不回應付金額。 */

@@ -11,6 +11,7 @@ import com.jessy.booking_project.common.ErrorCode;
 import com.jessy.booking_project.coupon.CouponRedemption;
 import com.jessy.booking_project.coupon.CouponService;
 import com.jessy.booking_project.notification.NotificationService;
+import com.jessy.booking_project.review.ReviewRepository;
 import com.jessy.booking_project.room.Room;
 import com.jessy.booking_project.room.RoomService;
 import com.jessy.booking_project.security.AuthPrincipal;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -43,6 +45,7 @@ public class BookingService {
     private final NotificationService notificationService;
     private final CouponService couponService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ReviewRepository reviewRepository;
 
     /** 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。 */
     @Transactional(readOnly = true)
@@ -53,8 +56,13 @@ public class BookingService {
 
         // Mapper 裡的 getRoom() 必須在這個 @Transactional 內執行，
         // 離開交易後 LAZY 關聯就撈不到了（open-in-view 已關）。
+        if (bookings.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> reviewedIds = reviewRepository.findReviewedBookingIds(
+                bookings.stream().map(Booking::getId).toList());
         return bookings.stream()
-                .map(bookingMapper::toResponse)
+                .map(b -> bookingMapper.toResponse(b, reviewedIds.contains(b.getId())))
                 .toList();
     }
 
@@ -62,7 +70,7 @@ public class BookingService {
     public BookingResponse getById(Long id) {
         Booking booking = bookingRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOOKING_NOT_FOUND));
-        return bookingMapper.toResponse(booking);
+        return bookingMapper.toResponse(booking, reviewRepository.existsByBookingId(booking.getId()));
     }
 
     /**
