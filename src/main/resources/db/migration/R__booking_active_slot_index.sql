@@ -4,7 +4,8 @@
 -- Hibernate 的 ddl-auto 做不出 WHERE 條件的索引，所以寫在這裡。
 -- status 存的是 enum 的 name（大寫），不是 API 的小寫。
 --
--- CREATE INDEX IF NOT EXISTS 不會更新既有索引的條件，所以要先 DROP 再建。
+-- 用 repeatable migration 而不是放進 V1：以 baseline 略過 V1 的既有資料庫也要套到。
+-- 內容有改動時 Flyway 會重跑，CREATE INDEX IF NOT EXISTS 不會更新既有索引的條件，所以要先 DROP 再建。
 DROP INDEX IF EXISTS uk_booking_active_slot;
 
 CREATE UNIQUE INDEX uk_booking_active_slot
