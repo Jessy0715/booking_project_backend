@@ -10,8 +10,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * <p>component 的宣告順序 = JSON key 的順序。
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
+// 不指定 name：固定名稱會讓所有 ApiResponse<T> 併成同一個 schema，其他回應 DTO 就不會出現在 api-docs
 @Schema(
-        name = "ApiResponse",
         description = "全站統一的回應外殼。值為 null 的欄位不會出現在 JSON 裡。")
 public record ApiResponse<T>(
 
