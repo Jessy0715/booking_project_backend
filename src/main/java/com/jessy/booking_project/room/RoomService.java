@@ -31,6 +31,9 @@ public class RoomService {
 
     /** 單頁筆數上限，擋掉 ?pageSize=999999 一次撈全表。 */
     private static final int MAX_PAGE_SIZE = 100;
+    /** 搜尋文字上限：場地名稱與設備名稱都很短，限制長度避免超長字串打進 LIKE。 */
+    private static final int MAX_SEARCH_TEXT_LENGTH = 50;
+    private static final int MAX_MIN_CAPACITY = 1000;
 
     private final RoomRepository roomRepository;
     private final RoomMapper roomMapper;
@@ -81,12 +84,22 @@ public class RoomService {
         if (minCapacity != null && minCapacity < 1) {
             throw new BusinessException(ErrorCode.INVALID_MIN_CAPACITY);
         }
+        if (minCapacity != null && minCapacity > MAX_MIN_CAPACITY) {
+            throw new BusinessException(ErrorCode.MIN_CAPACITY_TOO_LARGE);
+        }
+        // 空白等同沒給：交給 Specification 略過該條件，不帶任何篩選時等於全表
+        String cleanKeyword = blankToNull(keyword);
+        String cleanFacility = blankToNull(facility);
+        if (cleanKeyword != null && cleanKeyword.length() > MAX_SEARCH_TEXT_LENGTH) {
+            throw new BusinessException(ErrorCode.KEYWORD_TOO_LONG);
+        }
+        if (cleanFacility != null && cleanFacility.length() > MAX_SEARCH_TEXT_LENGTH) {
+            throw new BusinessException(ErrorCode.FACILITY_TOO_LONG);
+        }
         Pageable pageable = PageRequest.of(toZeroBased(page), toSafePageSize(pageSize), Sort.by("id"));
 
-        // 空白等同沒給：交給 Specification 略過該條件，不帶任何篩選時等於全表
         Page<Room> rooms = roomRepository.findAll(
-                RoomSpecifications.filter(blankToNull(keyword), minCapacity, blankToNull(facility)),
-                pageable);
+                RoomSpecifications.filter(cleanKeyword, minCapacity, cleanFacility), pageable);
 
         // 先整頁算好評價彙總（1 次查詢），再逐筆轉換；頁碼與總筆數原封不動帶著走
         Map<Long, RoomRatingRow> ratings = ratingsOf(rooms.getContent());

@@ -73,6 +73,49 @@ class RoomServiceTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    private void assertRejected(Runnable call, ErrorCode expected) {
+        assertThatThrownBy(call::run)
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("search：minCapacity 超過 1000 丟 MIN_CAPACITY_TOO_LARGE，1000 本身可通過")
+    void search_whenMinCapacityOverLimit_throws() {
+        assertRejected(() -> service.search(null, 1001, null, 1, 5), ErrorCode.MIN_CAPACITY_TOO_LARGE);
+        stubEmptyPage();
+        assertThat(service.search(null, 1000, null, 1, 5).getContent()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("search：keyword 超過 50 字丟 KEYWORD_TOO_LONG")
+    void search_whenKeywordTooLong_throws() {
+        assertRejected(() -> service.search("a".repeat(51), null, null, 1, 5), ErrorCode.KEYWORD_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("search：facility 超過 50 字丟 FACILITY_TOO_LONG")
+    void search_whenFacilityTooLong_throws() {
+        assertRejected(() -> service.search(null, null, "b".repeat(51), 1, 5), ErrorCode.FACILITY_TOO_LONG);
+    }
+
+    @Test
+    @DisplayName("search：恰好 50 字（前後空白不計）可通過")
+    void search_whenKeywordExactlyLimitWithSpaces_passes() {
+        stubEmptyPage();
+        assertThat(service.search("  " + "a".repeat(50) + "  ", null, null, 1, 5).getContent()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("search：空白字串視為不篩選，且前後空白被去掉")
+    @SuppressWarnings("unchecked")
+    void search_whenBlankKeyword_treatedAsNoFilter() {
+        stubEmptyPage();
+        service.search("   ", null, "  ", 1, 5);
+        verify(roomRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
     @Test
     @DisplayName("search：不帶任何篩選也能查詢，頁碼 1 換算成 Spring 的 0")
     @SuppressWarnings("unchecked")

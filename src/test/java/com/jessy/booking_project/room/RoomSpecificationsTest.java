@@ -69,6 +69,30 @@ class RoomSpecificationsTest {
     }
 
     @Test
+    @DisplayName("keyword 的 %、_、'、-- 只當一般文字：不命中任何場地也不報錯")
+    void filter_keywordWithSpecialChars_matchesNothing() {
+        for (String text : List.of("%", "_", "'", "--", "' OR '1'='1", "\\", "棚%", "_棚")) {
+            assertThat(titles(text, null, null)).as(text).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("keyword 含 % 的場地名稱可被字面比對到")
+    void filter_keywordLiteralPercent_matchesTitleContainingIt() {
+        save("100%_棚'--", 1, null);
+        assertThat(titles("100%_", null, null)).containsExactly("100%_棚'--");
+        assertThat(titles("'--", null, null)).containsExactly("100%_棚'--");
+    }
+
+    @Test
+    @DisplayName("facility 的 _、'、-- 只當一般文字")
+    void filter_facilityWithSpecialChars_matchesNothing() {
+        for (String text : List.of("_", "'", "--", "' OR '1'='1")) {
+            assertThat(titles(null, null, text)).as(text).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("keyword、minCapacity、facility 同時帶入為 AND")
     void filter_combined_isAnd() {
         assertThat(titles("棚", 5, "背景架")).containsExactly("中棚");
