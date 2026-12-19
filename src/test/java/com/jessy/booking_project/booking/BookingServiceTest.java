@@ -563,7 +563,7 @@ class BookingServiceTest {
                 any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(reviewed, notReviewed));
         when(reviewRepository.findReviewedBookingIds(List.of(BOOKING_ID, 11L))).thenReturn(Set.of(BOOKING_ID));
 
-        List<BookingResponse> result = service.search(OWNER_UID, null, null);
+        List<BookingResponse> result = service.search(user(OWNER_UID), null, null, null);
 
         assertThat(result).extracting(BookingResponse::id, BookingResponse::reviewed)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(BOOKING_ID, true),
@@ -576,7 +576,7 @@ class BookingServiceTest {
         when(bookingRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
                 any(org.springframework.data.domain.Sort.class))).thenReturn(List.of());
 
-        assertThat(service.search(OWNER_UID, null, null)).isEmpty();
+        assertThat(service.search(user(OWNER_UID), null, null, null)).isEmpty();
         verify(reviewRepository, never()).findReviewedBookingIds(any());
     }
 
@@ -586,6 +586,40 @@ class BookingServiceTest {
         when(bookingRepository.findById(BOOKING_ID)).thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
         when(reviewRepository.existsByBookingId(BOOKING_ID)).thenReturn(true);
 
-        assertThat(service.getById(BOOKING_ID).reviewed()).isTrue();
+        assertThat(service.getById(BOOKING_ID, user(OWNER_UID)).reviewed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("getById：非本人且非 admin → BOOKING_NOT_FOUND（A 查不到 B 的預約）")
+    void getById_whenNotOwner_throwsNotFound() {
+        when(bookingRepository.findById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
+
+        assertThatThrownBy(() -> service.getById(BOOKING_ID, user(OTHER_UID)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.BOOKING_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("getById：admin 可查別人的預約")
+    void getById_whenAdmin_returnsBooking() {
+        when(bookingRepository.findById(BOOKING_ID))
+                .thenReturn(Optional.of(booking(BookingStatus.APPROVED, OWNER_UID)));
+
+        assertThat(service.getById(BOOKING_ID, admin()).id()).isEqualTo(BOOKING_ID);
+    }
+
+    @Test
+    @DisplayName("search：一般使用者傳別人的 userId 會被換成自己的 uid（A 查不到 B 的預約）")
+    void effectiveUserId_whenUser_ignoresRequestedUserId() {
+        assertThat(BookingService.effectiveUserId(user(OTHER_UID), OWNER_UID)).isEqualTo(OTHER_UID);
+        assertThat(BookingService.effectiveUserId(user(OTHER_UID), null)).isEqualTo(OTHER_UID);
+    }
+
+    @Test
+    @DisplayName("search：admin 採用傳入的 userId，沒傳則不限")
+    void effectiveUserId_whenAdmin_usesRequestedUserId() {
+        assertThat(BookingService.effectiveUserId(admin(), OWNER_UID)).isEqualTo(OWNER_UID);
+        assertThat(BookingService.effectiveUserId(admin(), null)).isNull();
     }
 }

@@ -47,11 +47,16 @@ public class BookingService {
     private final ApplicationEventPublisher eventPublisher;
     private final ReviewRepository reviewRepository;
 
-    /** 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。 */
+    /**
+     * 契約：三個條件可選、AND 組合、created_at 由新到舊、不分頁。
+     *
+     * <p>防 IDOR：一般使用者傳入的 userId 一律忽略，強制換成自己的 uid；
+     * 只有 admin 才能用 userId／roomId 查別人。
+     */
     @Transactional(readOnly = true)
-    public List<BookingResponse> search(Long userId, BookingStatus status, Long roomId) {
+    public List<BookingResponse> search(AuthPrincipal me, Long userId, BookingStatus status, Long roomId) {
         List<Booking> bookings = bookingRepository.findAll(
-                BookingSpecifications.filter(userId, status, roomId),
+                BookingSpecifications.filter(effectiveUserId(me, userId), status, roomId),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
         // Mapper 裡的 getRoom() 必須在這個 @Transactional 內執行，
@@ -66,10 +71,22 @@ public class BookingService {
                 .toList();
     }
 
+    /** 非 admin 一律鎖定自己的 uid；admin 才採用傳入的條件（可為 null＝不限）。 */
+    static Long effectiveUserId(AuthPrincipal me, Long requestedUserId) {
+        return User.ROLE_ADMIN.equals(me.role()) ? requestedUserId : me.uid();
+    }
+
+    /**
+     * 非本人且非 admin 一律回 BOOKING_NOT_FOUND（404），
+     * 不用 403，避免讓人從狀態碼得知別人的預約 id 是否存在。
+     */
     @Transactional(readOnly = true)
-    public BookingResponse getById(Long id) {
+    public BookingResponse getById(Long id, AuthPrincipal me) {
         Booking booking = bookingRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOOKING_NOT_FOUND));
+        if (!User.ROLE_ADMIN.equals(me.role()) && !Objects.equals(booking.getUserId(), me.uid())) {
+            throw new BusinessException(ErrorCode.BOOKING_NOT_FOUND);
+        }
         return bookingMapper.toResponse(booking, reviewRepository.existsByBookingId(booking.getId()));
     }
 

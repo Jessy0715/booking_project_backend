@@ -58,7 +58,7 @@ public class BookingController {
 
                     排序固定 `createdAt` 由新到舊，沒有分頁。查無資料回 `data: []`。
 
-                    後端**不會**自動只回自己的預約，「我的預約」頁要自己帶 `userId`。
+                    一般使用者只會查到自己的預約，傳入的 `userId` 會被忽略；只有 admin 能用 `userId`／`roomId` 查別人。
                     """)
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -109,15 +109,16 @@ public class BookingController {
             @Parameter(
                     description = "只看某間棚的預約。值是場地 id。",
                     example = "1")
-            @RequestParam(required = false) Long roomId) {
-        return ApiResponse.ok(bookingService.search(userId, status, roomId));
+            @RequestParam(required = false) Long roomId,
+            @AuthenticationPrincipal AuthPrincipal me) {
+        return ApiResponse.ok(bookingService.search(me, userId, status, roomId));
     }
 
     @GetMapping("/{id}")
     @SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME)
     @Operation(
             summary = "查詢單筆預約詳情",
-description = "需要登入。回的形狀與列表中的每一筆相同。")
+description = "需要登入。回的形狀與列表中的每一筆相同。非本人且非 admin 一律回 404，不洩漏預約是否存在。")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200", description = "查詢成功"),
@@ -132,8 +133,9 @@ description = "需要登入。回的形狀與列表中的每一筆相同。")
     })
     public ApiResponse<BookingResponse> getBooking(
             @Parameter(description = "預約 id", example = "12", required = true)
-            @PathVariable Long id) {
-        return ApiResponse.ok(bookingService.getById(id));
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthPrincipal me) {
+        return ApiResponse.ok(bookingService.getById(id, me));
     }
 
     /**
