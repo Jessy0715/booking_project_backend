@@ -54,6 +54,9 @@ public enum ErrorCode {
     COUPON_CODE_DUPLICATE(HttpStatus.CONFLICT, "此優惠碼已存在"),
     COUPON_EXHAUSTED(HttpStatus.CONFLICT, "優惠碼使用次數已達上限"),
 
+    // 429
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "請求太頻繁，請稍後再試"),
+
     // 500
     UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "圖片儲存失敗"),
     IMAGE_NOT_READABLE(HttpStatus.INTERNAL_SERVER_ERROR, "讀取圖片失敗"),

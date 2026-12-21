@@ -1,6 +1,7 @@
 package com.jessy.booking_project.config;
 
 import com.jessy.booking_project.security.JwtAuthenticationFilter;
+import com.jessy.booking_project.security.RateLimitFilter;
 import com.jessy.booking_project.security.RestAccessDeniedHandler;
 import com.jessy.booking_project.security.RestAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.time.Clock;
+
 /** 7c 版本：依契約分成公開 / 需登入 / 需 admin 三類。 */
 @Configuration
 @EnableWebSecurity
@@ -23,6 +26,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+    private final Clock clock;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -83,7 +87,9 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
 
                 // 放在帳密驗證 filter 之前：先讓 token 建立身分，後面規則才有東西可以判斷
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                // 排在 JWT 之後：AI 推薦要依使用者限流，得先有身分。不註冊成 Bean，原因見 RateLimitFilter
+                .addFilterAfter(new RateLimitFilter(clock), JwtAuthenticationFilter.class);
 
         return http.build();
     }
