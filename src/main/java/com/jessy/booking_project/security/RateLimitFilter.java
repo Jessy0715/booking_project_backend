@@ -25,9 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * 刻意不註冊成 Bean —— Filter Bean 會被 Spring Boot 另外掛進 servlet 容器，
  * 那一次執行時還沒有身分，OncePerRequestFilter 會讓後面真正的那次被跳過。
  *
- * <p>IP 取 {@code getRemoteAddr()}，這裡不自己讀 X-Forwarded-For（可偽造）。
- * 部署在反向代理後面時，由 Tomcat 依 {@code server.forward-headers-strategy=native}
- * 只對內網代理採信該標頭並還原真實 IP（見 application.properties 與 ForwardedClientIpTest）。
+ * <p>IP 取 {@code getRemoteAddr()}，不信任 X-Forwarded-For（可偽造）；部署在反向代理後面時，
+ * 要設定 server.forward-headers-strategy 讓容器還原真實 IP，否則所有人會共用代理的 IP。
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
