@@ -1,11 +1,9 @@
 package com.jessy.booking_project.security;
 
-import jakarta.servlet.AsyncListener;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -16,7 +14,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,70 +75,6 @@ class RateLimitFilterTest {
     }
 
     @Test
-    @DisplayName("場地搜尋：未超過上限 → 全部放行")
-    void search_withinLimit_passes() throws Exception {
-        for (int i = 0; i < RateLimitFilter.SEARCH_PER_IP; i++) {
-            assertThat(call("GET", "/api/rooms", "1.1.1.1").getStatus()).isEqualTo(200);
-        }
-    }
-
-    @Test
-    @DisplayName("場地搜尋：超過上限 → 429、中文訊息、帶 Retry-After")
-    void search_overLimit_returns429() throws Exception {
-        for (int i = 0; i < RateLimitFilter.SEARCH_PER_IP; i++) {
-            call("GET", "/api/rooms", "1.1.1.1");
-        }
-
-        MockHttpServletResponse response = call("GET", "/api/rooms", "1.1.1.1");
-
-        assertThat(response.getStatus()).isEqualTo(429);
-        assertThat(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
-                .isEqualTo("{\"success\":false,\"message\":\"" + LIMIT_MESSAGE + "\"}");
-        assertThat(response.getHeader("Retry-After")).isEqualTo("60");
-    }
-
-    @Test
-    @DisplayName("場地搜尋：不同 IP 各自計算")
-    void search_differentIp_isIndependent() throws Exception {
-        for (int i = 0; i < RateLimitFilter.SEARCH_PER_IP; i++) {
-            call("GET", "/api/rooms", "1.1.1.1");
-        }
-
-        assertThat(call("GET", "/api/rooms", "2.2.2.2").getStatus()).isEqualTo(200);
-    }
-
-    @Test
-    @DisplayName("時間窗過後額度重置")
-    void search_afterWindow_resets() throws Exception {
-        for (int i = 0; i <= RateLimitFilter.SEARCH_PER_IP; i++) {
-            call("GET", "/api/rooms", "1.1.1.1");
-        }
-
-        clock.advance(RateLimitFilter.WINDOW);
-
-        assertThat(call("GET", "/api/rooms", "1.1.1.1").getStatus()).isEqualTo(200);
-    }
-
-    @Test
-    @DisplayName("場地詳情 GET /api/rooms/1 不在搜尋限流範圍")
-    void roomDetail_isNotLimited() throws Exception {
-        for (int i = 0; i < RateLimitFilter.SEARCH_PER_IP + 5; i++) {
-            assertThat(call("GET", "/api/rooms/1", "1.1.1.1").getStatus()).isEqualTo(200);
-        }
-    }
-
-    @Test
-    @DisplayName("登入：超過上限 → 429；註冊與登入各自計數")
-    void login_overLimit_returns429_registerIndependent() throws Exception {
-        for (int i = 0; i < RateLimitFilter.AUTH_PER_IP; i++) {
-            assertThat(call("POST", "/api/auth/login", "1.1.1.1").getStatus()).isEqualTo(200);
-        }
-
-        assertThat(call("POST", "/api/auth/login", "1.1.1.1").getStatus()).isEqualTo(429);
-        assertThat(call("POST", "/api/auth/register", "1.1.1.1").getStatus()).isEqualTo(200);
-    }
-
-    @Test
     @DisplayName("AI 推薦：同一使用者第 4 次 → 429")
     void aiRecommend_overLimitPerUser_returns429() throws Exception {
         loginAs(7L);
@@ -173,40 +106,42 @@ class RateLimitFilterTest {
         }
     }
 
+
     @Test
-    @DisplayName("SSE：同一 IP 同時連線超過上限 → 429；連線結束後可再連")
-    void slotStream_overConcurrentLimit_returns429_thenReleases() throws Exception {
-        List<AsyncListener> listeners = new ArrayList<>();
-        for (int i = 0; i < RateLimitFilter.SSE_CONNECTIONS_PER_IP; i++) {
-            openStream("1.1.1.1", listeners);
+    @DisplayName("AI 推薦：超過上限 → 429、中文訊息、帶 Retry-After")
+    void aiRecommend_overLimit_hasMessageAndRetryAfter() throws Exception {
+        loginAs(7L);
+        for (int i = 0; i < RateLimitFilter.AI_PER_USER; i++) {
+            call("POST", "/api/ai/room-recommendations", "1.1.1.1");
         }
 
-        MockHttpServletResponse rejected = call("GET", "/api/rooms/1/slots/stream", "1.1.1.1");
-        assertThat(rejected.getStatus()).isEqualTo(429);
-        assertThat(call("GET", "/api/rooms/1/slots/stream", "2.2.2.2").getStatus()).isEqualTo(200);
+        MockHttpServletResponse response = call("POST", "/api/ai/room-recommendations", "1.1.1.1");
 
-        listeners.get(0).onComplete(null);
-
-        assertThat(openStream("1.1.1.1", listeners).getStatus()).isEqualTo(200);
+        assertThat(response.getStatus()).isEqualTo(429);
+        assertThat(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains(LIMIT_MESSAGE);
+        assertThat(response.getHeader("Retry-After")).isNotNull();
     }
 
     @Test
-    @DisplayName("SSE：串流沒進入非同步（例如 404）→ 立刻歸還名額")
-    void slotStream_syncFinish_releasesImmediately() throws Exception {
-        for (int i = 0; i < RateLimitFilter.SSE_CONNECTIONS_PER_IP * 2; i++) {
+    @DisplayName("AI 推薦：時間窗過後額度重置")
+    void aiRecommend_afterWindow_resets() throws Exception {
+        loginAs(7L);
+        for (int i = 0; i <= RateLimitFilter.AI_PER_USER; i++) {
+            call("POST", "/api/ai/room-recommendations", "1.1.1.1");
+        }
+
+        clock.advance(RateLimitFilter.WINDOW);
+
+        assertThat(call("POST", "/api/ai/room-recommendations", "1.1.1.1").getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("其他端點（搜尋、登入、SSE）不再限流")
+    void otherEndpoints_areNotLimited() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            assertThat(call("GET", "/api/rooms", "1.1.1.1").getStatus()).isEqualTo(200);
+            assertThat(call("POST", "/api/auth/login", "1.1.1.1").getStatus()).isEqualTo(200);
             assertThat(call("GET", "/api/rooms/1/slots/stream", "1.1.1.1").getStatus()).isEqualTo(200);
         }
-    }
-
-    /** 模擬 SseEmitter：請求進入非同步，名額要等 onComplete 才歸還。 */
-    private MockHttpServletResponse openStream(String ip, List<AsyncListener> listeners) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/rooms/1/slots/stream");
-        request.setRemoteAddr(ip);
-        request.setAsyncSupported(true);
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        filter.doFilter(request, response, (req, res) -> req.startAsync());
-        MockAsyncContext context = (MockAsyncContext) request.getAsyncContext();
-        listeners.add(context.getListeners().get(0));
-        return response;
     }
 }
