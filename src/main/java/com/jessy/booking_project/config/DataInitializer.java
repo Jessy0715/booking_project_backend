@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DataInitializer implements CommandLineRunner {
 
-    /** Demo 站的公開帳號，寫在 README 給訪客用。 */
+    /** Demo 站的公開帳號，顯示在前端登入頁給訪客用。 */
     public static final String DEMO_USER_ACCOUNT = "demo";
     public static final String DEMO_USER_PASSWORD = "demo1234";
 

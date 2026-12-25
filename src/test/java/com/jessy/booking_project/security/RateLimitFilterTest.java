@@ -144,4 +144,26 @@ class RateLimitFilterTest {
             assertThat(call("GET", "/api/rooms/1/slots/stream", "1.1.1.1").getStatus()).isEqualTo(200);
         }
     }
+
+    @Test
+    @DisplayName("AI 產生文案：同一使用者第 4 次 → 429")
+    void aiDescription_overLimitPerUser_returns429() throws Exception {
+        loginAs(1L);
+        for (int i = 0; i < RateLimitFilter.AI_PER_USER; i++) {
+            assertThat(call("POST", "/api/ai/room-description", "1.1.1.1").getStatus()).isEqualTo(200);
+        }
+
+        assertThat(call("POST", "/api/ai/room-description", "1.1.1.1").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    @DisplayName("AI 產生文案與 AI 推薦各自計算額度")
+    void aiDescription_andRecommend_haveSeparateQuota() throws Exception {
+        loginAs(1L);
+        for (int i = 0; i <= RateLimitFilter.AI_PER_USER; i++) {
+            call("POST", "/api/ai/room-description", "1.1.1.1");
+        }
+
+        assertThat(call("POST", "/api/ai/room-recommendations", "1.1.1.1").getStatus()).isEqualTo(200);
+    }
 }

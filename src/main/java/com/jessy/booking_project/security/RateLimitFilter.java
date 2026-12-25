@@ -15,7 +15,8 @@ import java.time.Clock;
 import java.time.Duration;
 
 /**
- * AI 推薦的頻率限制（記憶體內，單一實例）：每位登入使用者每分鐘最多 3 次，避免 Claude API 費用被刷爆。
+ * AI 功能的頻率限制（記憶體內，單一實例）：AI 推薦、AI 產生場地文案各自每位使用者每分鐘最多 3 次，
+ * 避免 Claude API 費用被刷爆（admin 是公開的展示帳號，文案產生也要擋）。
  *
  * <p>場地搜尋、登入註冊、SSE 連線的限流已移除（2026-12-22，等有需求再加）。
  * 依「使用者」而不是 IP 計算，所以部署在反向代理後面也不受影響。
@@ -30,6 +31,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     static final int AI_PER_USER = 3;
 
     private static final String AI_RECOMMEND = "/api/ai/room-recommendations";
+    private static final String AI_DESCRIPTION = "/api/ai/room-description";
 
     private final FixedWindowRateLimiter limiter;
 
@@ -49,13 +51,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** AI 推薦且已登入才計數；沒登入的請求放行，交給後面的授權規則回 401。 */
+    /** AI 端點且已登入才計數，兩個端點各自一份額度；沒登入的請求放行，交給後面的授權規則回 401／403。 */
     private String aiKey(HttpServletRequest request) {
-        if (!"POST".equals(request.getMethod()) || !AI_RECOMMEND.equals(request.getRequestURI())) {
+        if (!"POST".equals(request.getMethod())) {
             return null;
         }
+        String bucket = switch (request.getRequestURI()) {
+            case AI_RECOMMEND -> "ai:";
+            case AI_DESCRIPTION -> "ai-description:";
+            default -> null;
+        };
         Long uid = currentUserId();
-        return uid == null ? null : "ai:" + uid;
+        return bucket == null || uid == null ? null : bucket + uid;
     }
 
     private Long currentUserId() {
