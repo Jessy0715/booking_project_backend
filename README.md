@@ -15,4 +15,3 @@ docker compose up -d        # PostgreSQL，主機埠 5433
 ```
 
 - API 文件：<http://localhost:8088/swagger-ui.html>
-- `ANTHROPIC_API_KEY` 不可空白，否則啟動失敗。只想跑起來可填任意假值，AI 功能會無法使用
