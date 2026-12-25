@@ -46,7 +46,7 @@ docker compose up -d        # PostgreSQL，主機埠 5433
 
 - API 文件：<http://localhost:8088/swagger-ui.html>
 - `ANTHROPIC_API_KEY` 不可空白，否則啟動失敗。只想跑起來可填任意假值，AI 功能會無法使用
-- 啟動時自動建立帳號：會員 `demo` / `demo1234`、管理員 `admin` / `admin1234`（僅供展示，正式使用前必須移除）
+- 啟動時自動建立帳號：會員 `demo` / `demo1234`、管理員 `admin` / `admin1234`（admin 這組只是本機預設；正式環境必須設定環境變數 `ADMIN_PASSWORD`，啟動時 admin 密碼會改成這組）
 
 ### 前端
 

@@ -95,6 +95,22 @@ public class AuthService {
     }
 
     /**
+     * 確保帳號存在，而且密碼就是 rawPassword：不存在就建，存在但密碼不同就改成這組。
+     * 給「密碼由環境變數決定」的 admin 用 —— 換了環境變數、重啟後就生效。
+     *
+     * <p>先用 matches 比對，密碼沒變就不重新雜湊、不寫資料庫。
+     */
+    @Transactional
+    public void ensureUserWithPassword(String account, String rawPassword, String role) {
+        userRepository.findByAccount(account).ifPresentOrElse(user -> {
+            if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
+                user.setPassword(passwordEncoder.encode(rawPassword));
+                log.info("種子帳號密碼已依設定更新：account={}", account);
+            }
+        }, () -> ensureUser(account, rawPassword, role));
+    }
+
+    /**
      * 刪掉所有一般使用者，保留 admin。只給 Demo 站每日重置用。
      *
      * <p>保留 admin 是因為 register 只能建 user 角色，刪掉就沒人能進後台了。
